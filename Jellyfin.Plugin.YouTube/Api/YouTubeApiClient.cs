@@ -38,9 +38,14 @@ public partial class YouTubeApiClient : IDisposable
     }
 
     private readonly HttpClient _httpClient;
+    private readonly HttpClient _directHttpClient;
+    private readonly string? _proxyUrl;
     private readonly bool _ownsHttpClient;
     private readonly ILogger<YouTubeApiClient> _logger;
     private static readonly SemaphoreSlim _authLock = new(1, 1);
+
+    private static readonly TimeSpan ProxyFailureCooldown = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan DataApiDisabledCooldown = TimeSpan.FromHours(6);
 
     private static readonly ConcurrentDictionary<string, (object Data, DateTime CachedAt)> _cache = new();
     private static readonly ConcurrentDictionary<string, (YouTubeStreamInfoDto Info, DateTime CachedAt)> _streamCache = new();
@@ -48,12 +53,20 @@ public partial class YouTubeApiClient : IDisposable
     private static readonly ConcurrentDictionary<string, (ReturnYouTubeDislikeDto Stats, DateTime CachedAt)> _rydCache = new();
 
     private static readonly ConcurrentDictionary<string, HttpClient> _sharedProxyClients = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, DateTime> _proxyCooldownUntilUtc = new(StringComparer.OrdinalIgnoreCase);
+    private static long _dataApiDisabledUntilTicks;
 
     private bool _disposed;
 
     public YouTubeApiClient(HttpClient httpClient, ILogger<YouTubeApiClient> logger)
     {
         _logger = logger;
+        _directHttpClient = httpClient;
+        if (!_directHttpClient.DefaultRequestHeaders.Contains("User-Agent"))
+        {
+            _directHttpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", TvUserAgent);
+        }
+
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var proxyUrl = config.ProxyUrl;
 
@@ -62,6 +75,7 @@ public partial class YouTubeApiClient : IDisposable
             try
             {
                 var normalizedProxy = proxyUrl.Replace("socks5h://", "socks5://", StringComparison.OrdinalIgnoreCase);
+                _proxyUrl = normalizedProxy;
                 _httpClient = _sharedProxyClients.GetOrAdd(normalizedProxy, pUrl =>
                 {
                     var handler = new SocketsHttpHandler
@@ -81,11 +95,13 @@ public partial class YouTubeApiClient : IDisposable
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to configure proxy {ProxyUrl}, using default HttpClient", proxyUrl);
+                _proxyUrl = null;
                 _httpClient = httpClient;
             }
         }
         else
         {
+            _proxyUrl = null;
             _httpClient = httpClient;
         }
 
@@ -95,7 +111,114 @@ public partial class YouTubeApiClient : IDisposable
         }
     }
 
+    internal YouTubeApiClient(HttpClient directHttpClient, HttpClient proxyHttpClient, string proxyUrl, ILogger<YouTubeApiClient> logger)
+    {
+        _logger = logger;
+        _directHttpClient = directHttpClient;
+        _httpClient = proxyHttpClient;
+        _proxyUrl = proxyUrl;
+        _ownsHttpClient = false;
+    }
+
     public HttpClient HttpClient => _httpClient;
+
+    public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
+        => SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
+
+    public async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        HttpCompletionOption completionOption,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_proxyUrl))
+        {
+            return await _httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (_proxyCooldownUntilUtc.TryGetValue(_proxyUrl, out var cooldownUntil) && DateTime.UtcNow < cooldownUntil)
+        {
+            return await _directHttpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var fallbackRequest = await CloneHttpRequestMessageAsync(request, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await _httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            var nextCooldown = DateTime.UtcNow.Add(ProxyFailureCooldown);
+            var alreadyLogged = _proxyCooldownUntilUtc.TryGetValue(_proxyUrl, out var existing) && DateTime.UtcNow < existing;
+            _proxyCooldownUntilUtc[_proxyUrl] = nextCooldown;
+            if (!alreadyLogged)
+            {
+                _logger.LogWarning("Proxy {ProxyUrl} unreachable ({Message}); falling back to direct connection for {Minutes}m", _proxyUrl, ex.Message, (int)ProxyFailureCooldown.TotalMinutes);
+            }
+
+            return await _directHttpClient.SendAsync(fallbackRequest, completionOption, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<HttpRequestMessage> CloneHttpRequestMessageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var clone = new HttpRequestMessage(request.Method, request.RequestUri)
+        {
+            Version = request.Version,
+            VersionPolicy = request.VersionPolicy
+        };
+
+        foreach (var header in request.Headers)
+        {
+            clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        if (request.Content != null)
+        {
+            var bytes = await request.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var content = new ByteArrayContent(bytes);
+            foreach (var header in request.Content.Headers)
+            {
+                content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            clone.Content = content;
+        }
+
+        return clone;
+    }
+
+    internal static bool IsDataApiDisabled()
+    {
+        var untilTicks = Interlocked.Read(ref _dataApiDisabledUntilTicks);
+        return untilTicks > DateTime.UtcNow.Ticks;
+    }
+
+    internal static void ResetRuntimeCircuitBreakersForTests()
+    {
+        _proxyCooldownUntilUtc.Clear();
+        Interlocked.Exchange(ref _dataApiDisabledUntilTicks, 0);
+    }
+
+    private void HandleDataApiErrorResponse(HttpStatusCode statusCode, string errBody, string context, string? usernameOrId)
+    {
+        if (statusCode == HttpStatusCode.Forbidden &&
+            (errBody.Contains("accessNotConfigured", StringComparison.OrdinalIgnoreCase) ||
+             errBody.Contains("has not been used in project", StringComparison.OrdinalIgnoreCase) ||
+             errBody.Contains("API has not been used", StringComparison.OrdinalIgnoreCase)))
+        {
+            var nextTicks = DateTime.UtcNow.Add(DataApiDisabledCooldown).Ticks;
+            var wasDisabled = IsDataApiDisabled();
+            Interlocked.Exchange(ref _dataApiDisabledUntilTicks, nextTicks);
+            if (!wasDisabled)
+            {
+                _logger.LogWarning("YouTube Data API v3 is disabled or not configured for this OAuth project; disabling Data API v3 calls for {Hours}h ({Context}).", (int)DataApiDisabledCooldown.TotalHours, context);
+            }
+
+            return;
+        }
+
+        _logger.LogWarning("YouTube Data API v3 {Context} failed with HTTP {StatusCode} for {User}: {Error}", context, (int)statusCode, usernameOrId, errBody);
+    }
 
     public async Task<YouTubeDeviceCodeResponse?> RequestDeviceCodeAsync(CancellationToken cancellationToken = default)
     {
@@ -149,7 +272,7 @@ public partial class YouTubeApiClient : IDisposable
             Content = new FormUrlEncodedContent(form)
         };
 
-        using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+        using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
         var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
         {
@@ -187,7 +310,7 @@ public partial class YouTubeApiClient : IDisposable
             Content = new FormUrlEncodedContent(form)
         };
 
-        using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+        using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
         var body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
@@ -291,7 +414,7 @@ public partial class YouTubeApiClient : IDisposable
                 Content = new FormUrlEncodedContent(form)
             };
 
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
                 _logger.LogWarning("YouTube OAuth token refresh failed with HTTP {Status} for user {User}; backing off for 10m", resp.StatusCode, usernameOrId);
@@ -353,7 +476,7 @@ public partial class YouTubeApiClient : IDisposable
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

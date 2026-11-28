@@ -56,7 +56,7 @@ public partial class YouTubeApiClient
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(5));
 
-            using var resp = await _httpClient.SendAsync(req, cts.Token).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cts.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
                 return null;

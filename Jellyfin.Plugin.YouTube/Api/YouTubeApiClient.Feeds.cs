@@ -89,7 +89,7 @@ public partial class YouTubeApiClient
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
 
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -185,7 +185,7 @@ public partial class YouTubeApiClient
             };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -267,7 +267,7 @@ public partial class YouTubeApiClient
         }
 
         // 2. Fallback to Google Data API v3 with nextPageToken pagination if Innertube returned nothing
-        if (list.Count == 0)
+        if (list.Count == 0 && !IsDataApiDisabled())
         {
             try
             {
@@ -282,9 +282,11 @@ public partial class YouTubeApiClient
                     var url = $"https://www.googleapis.com/youtube/v3/subscriptions?part=snippet&mine=true&maxResults={pageSize}&order=alphabetical{pageParam}";
                     using var req = new HttpRequestMessage(HttpMethod.Get, url);
                     req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                    using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                    using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode)
                     {
+                        var errBody = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                        HandleDataApiErrorResponse(resp.StatusCode, errBody, "subscriptions", usernameOrId);
                         break;
                     }
 
@@ -394,7 +396,7 @@ public partial class YouTubeApiClient
                 };
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-                using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode)
                 {
                     var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -414,14 +416,14 @@ public partial class YouTubeApiClient
         }
 
         // 2. Supplement/fallback via YouTube Data API v3 (captures any user-created private playlists not shown in FElibrary)
-        if (list.Count < maxResults)
+        if (list.Count < maxResults && !IsDataApiDisabled())
         {
             try
             {
                 var url = $"https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults={Math.Min(50, maxResults)}";
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode)
                 {
                     var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -456,7 +458,7 @@ public partial class YouTubeApiClient
                 else
                 {
                     var errBody = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                    _logger.LogWarning("YouTube Data API v3 playlists request failed with HTTP {StatusCode} for {User}: {Error}", (int)resp.StatusCode, usernameOrId, errBody);
+                    HandleDataApiErrorResponse(resp.StatusCode, errBody, "playlists", usernameOrId);
                 }
             }
             catch (Exception ex)
@@ -477,14 +479,14 @@ public partial class YouTubeApiClient
         var token = await EnsureUserAccessTokenAsync(usernameOrId, cancellationToken).ConfigureAwait(false);
         var list = new List<YouTubeVideoItem>();
 
-        if (!string.IsNullOrWhiteSpace(token))
+        if (!string.IsNullOrWhiteSpace(token) && !IsDataApiDisabled())
         {
             try
             {
                 var url = $"https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId={Uri.EscapeDataString(playlistId)}&maxResults={Math.Min(50, maxResults)}";
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode)
                 {
                     var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

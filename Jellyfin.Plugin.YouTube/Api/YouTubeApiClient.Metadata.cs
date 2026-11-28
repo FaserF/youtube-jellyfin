@@ -30,7 +30,7 @@ public partial class YouTubeApiClient
                 var url = $"https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id={Uri.EscapeDataString(videoId)}";
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode)
                 {
                     var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -156,7 +156,7 @@ public partial class YouTubeApiClient
                 var url = $"https://www.googleapis.com/youtube/v3/channels?part=snippet,brandingSettings,statistics&id={Uri.EscapeDataString(channelId)}";
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+                using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
                 if (resp.IsSuccessStatusCode)
                 {
                     var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -242,7 +242,7 @@ public partial class YouTubeApiClient
             var url = $"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId={Uri.EscapeDataString(videoId)}&maxResults={Math.Min(50, maxResults)}&order=relevance&textFormat=plainText";
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

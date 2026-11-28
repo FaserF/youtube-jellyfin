@@ -117,7 +117,7 @@ public partial class YouTubeApiClient
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             }
 
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -141,7 +141,7 @@ public partial class YouTubeApiClient
             var url = $"https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&myRating=like&maxResults={Math.Min(50, maxResults)}";
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -167,7 +167,7 @@ public partial class YouTubeApiClient
             var url = $"https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&chart=mostPopular&regionCode={config.PreferredRegion}{catParam}&maxResults={Math.Min(50, maxResults)}";
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 var json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

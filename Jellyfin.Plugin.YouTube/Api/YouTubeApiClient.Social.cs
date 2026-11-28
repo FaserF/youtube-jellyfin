@@ -117,7 +117,7 @@ public partial class YouTubeApiClient
             var url = $"https://www.googleapis.com/youtube/v3/videos/rate?id={Uri.EscapeDataString(videoId)}&rating={Uri.EscapeDataString(rating)}";
             using var req = new HttpRequestMessage(HttpMethod.Post, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             return resp.IsSuccessStatusCode;
         }
         catch (Exception ex)
@@ -157,7 +157,7 @@ public partial class YouTubeApiClient
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
             };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             _cache.TryRemove($"subs_{PluginConfiguration.NormalizeId(usernameOrId)}", out _);
             return resp.IsSuccessStatusCode;
         }

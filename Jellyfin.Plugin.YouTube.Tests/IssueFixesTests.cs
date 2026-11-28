@@ -423,4 +423,90 @@ public class IssueFixesTests
         var redirect = executingCtx.Result.Should().BeOfType<RedirectResult>().Subject;
         redirect.Url.Should().Be($"https://jf.example.com/api/youtubePlugin/stream/{freshVideoId}/play");
     }
+
+    [Fact]
+    public async Task YouTubeApiClient_SendAsync_ShouldFallbackToDirectAndCooldownWhenProxyUnreachable()
+    {
+        YouTubeApiClient.ResetRuntimeCircuitBreakersForTests();
+        try
+        {
+            var proxyCalls = 0;
+            var directCalls = 0;
+
+            var proxyHandler = new StubHttpMessageHandler((_, _) =>
+            {
+                proxyCalls++;
+                throw new HttpRequestException("Connection refused (easyproxy-sports:1080)");
+            });
+            var directHandler = new StubHttpMessageHandler((_, _) =>
+            {
+                directCalls++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"ok\":true}", Encoding.UTF8, "application/json")
+                });
+            });
+
+            using var proxyClient = new HttpClient(proxyHandler);
+            using var directClient = new HttpClient(directHandler);
+            using var apiClient = new YouTubeApiClient(
+                directClient,
+                proxyClient,
+                "socks5://easyproxy-sports:1080",
+                new Mock<ILogger<YouTubeApiClient>>().Object);
+
+            using var req1 = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/browse")
+            {
+                Content = new StringContent("{\"browseId\":\"FEhistory\"}", Encoding.UTF8, "application/json")
+            };
+            using var resp1 = await apiClient.SendAsync(req1, TestContext.Current.CancellationToken);
+            resp1.StatusCode.Should().Be(HttpStatusCode.OK);
+            proxyCalls.Should().Be(1);
+            directCalls.Should().Be(1);
+
+            // Second call during cooldown should skip the dead proxy completely.
+            using var req2 = new HttpRequestMessage(HttpMethod.Get, "https://www.youtube.com/youtubei/v1/browse");
+            using var resp2 = await apiClient.SendAsync(req2, TestContext.Current.CancellationToken);
+            resp2.StatusCode.Should().Be(HttpStatusCode.OK);
+            proxyCalls.Should().Be(1);
+            directCalls.Should().Be(2);
+        }
+        finally
+        {
+            YouTubeApiClient.ResetRuntimeCircuitBreakersForTests();
+        }
+    }
+
+    [Fact]
+    public void YouTubeApiClient_DataApiDisabled_ShouldTripCooldownOnAccessNotConfigured()
+    {
+        YouTubeApiClient.ResetRuntimeCircuitBreakersForTests();
+        try
+        {
+            YouTubeApiClient.IsDataApiDisabled().Should().BeFalse();
+
+            using var directClient = new HttpClient(new StubHttpMessageHandler((_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK))));
+            using var apiClient = new YouTubeApiClient(directClient, new Mock<ILogger<YouTubeApiClient>>().Object);
+
+            var method = typeof(YouTubeApiClient).GetMethod(
+                "HandleDataApiErrorResponse",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            method.Should().NotBeNull();
+
+            method!.Invoke(apiClient, new object?[]
+            {
+                HttpStatusCode.Forbidden,
+                "{\"error\":{\"code\":403,\"message\":\"YouTube Data API v3 has not been used in project 861556708454 before or it is disabled.\"}}",
+                "playlists",
+                "fabian"
+            });
+
+            YouTubeApiClient.IsDataApiDisabled().Should().BeTrue();
+        }
+        finally
+        {
+            YouTubeApiClient.ResetRuntimeCircuitBreakersForTests();
+        }
+    }
 }

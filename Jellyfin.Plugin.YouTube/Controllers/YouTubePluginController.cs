@@ -459,7 +459,7 @@ public class YouTubePluginController : ControllerBase
             req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
             req.Headers.TryAddWithoutValidation("Referer", "https://music.youtube.com/");
 
-            using var resp = await client.HttpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
 
             Response.StatusCode = (int)resp.StatusCode;
             Response.ContentType = resp.Content.Headers.ContentType?.ToString() ?? "audio/mp4";
