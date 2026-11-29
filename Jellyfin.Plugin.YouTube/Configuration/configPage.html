@@ -310,16 +310,47 @@
                 var pluginId = "a9f4e2c1-8b7d-4e6a-9c5b-3d2e1f0a8b9c";
                 var pollTimer = null;
 
+                function getApiClient() {
+                    return (typeof ApiClient !== "undefined" ? ApiClient : null)
+                        || window.ApiClient
+                        || (window.ConnectionManager && window.ConnectionManager.currentApiClient && window.ConnectionManager.currentApiClient())
+                        || null;
+                }
+
+                function getAuthToken(client) {
+                    if (client && typeof client.accessToken === "function") {
+                        var t = client.accessToken();
+                        if (t) return t;
+                    }
+                    if (client && client._serverInfo && client._serverInfo.AccessToken) {
+                        return client._serverInfo.AccessToken;
+                    }
+                    try {
+                        var credsRaw = localStorage.getItem("jellyfin_credentials");
+                        if (credsRaw) {
+                            var creds = JSON.parse(credsRaw);
+                            var servers = creds && creds.Servers;
+                            if (Array.isArray(servers) && servers.length > 0 && servers[0].AccessToken) {
+                                return servers[0].AccessToken;
+                            }
+                        }
+                    } catch (e) { }
+                    return "";
+                }
+
                 function authFetch(url, options) {
                     options = options || {};
                     var headers = new Headers(options.headers || {});
-                    var token = window.ApiClient && window.ApiClient.accessToken && window.ApiClient.accessToken();
+                    var client = getApiClient();
+                    var token = getAuthToken(client);
                     if (token) {
                         headers.set("X-Emby-Token", token);
+                        headers.set("X-MediaBrowser-Token", token);
+                        headers.set("Authorization", 'MediaBrowser Client="Jellyfin Web", Device="Browser", DeviceId="youtube-plugin", Version="12.0.0", Token="' + token + '"');
                     }
                     options.headers = headers;
-                    var resolvedUrl = (window.ApiClient && window.ApiClient.getUrl)
-                        ? window.ApiClient.getUrl(url.replace(/^\/+/, ""))
+                    var resolvedUrl = (client && typeof client.getUrl === "function")
+                        ? client.getUrl(url.replace(/^\/+/, ""))
                         : url;
                     return fetch(resolvedUrl, options);
                 }
@@ -557,29 +588,34 @@
                 });
 
                 document.getElementById("btnGenerateTvCode").addEventListener("click", async function () {
-                    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-                    var sel = document.getElementById("selectJellyfinUser");
-                    var jfUser = sel.value || "";
-                    var jfUid = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].getAttribute("data-uid") : "";
+                    try {
+                        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                        var sel = document.getElementById("selectJellyfinUser");
+                        var jfUser = sel && sel.value ? sel.value : "";
+                        var jfUid = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].getAttribute("data-uid") : "";
 
-                    var clientId = document.getElementById("txtOAuthClientId").value.trim();
-                    var clientSecret = document.getElementById("txtOAuthClientSecret").value.trim();
-                    var res = await authFetch("/api/youtubePlugin/auth/device-code", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ clientId: clientId, clientSecret: clientSecret })
-                    });
-                    var data = {};
-                    try { data = await res.json(); } catch (e) { }
-                    document.getElementById("tvCodeDisplayArea").style.display = "block";
-                    document.getElementById("tvUserCodeText").textContent = data.user_code || "ERROR";
-                    if (!res.ok || !data.device_code) {
-                        document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
-                        document.getElementById("tvCodeStatusText").textContent = "❌ " + (data.error || ("Device code request failed (HTTP " + res.status + ")"));
-                        return;
-                    }
-                    document.getElementById("tvCodeStatusText").style.color = "#aaa";
-                    document.getElementById("tvCodeStatusText").textContent = "Waiting for you to enter the code for Jellyfin user '" + jfUser + "'...";
+                        var clientId = document.getElementById("txtOAuthClientId").value.trim();
+                        var clientSecret = document.getElementById("txtOAuthClientSecret").value.trim();
+                        document.getElementById("tvCodeDisplayArea").style.display = "block";
+                        document.getElementById("tvUserCodeText").textContent = "...";
+                        document.getElementById("tvCodeStatusText").style.color = "#aaa";
+                        document.getElementById("tvCodeStatusText").textContent = "Requesting TV activation code from Google...";
+
+                        var res = await authFetch("/api/youtubePlugin/auth/device-code", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ clientId: clientId, clientSecret: clientSecret })
+                        });
+                        var data = {};
+                        try { data = await res.json(); } catch (e) { }
+                        document.getElementById("tvUserCodeText").textContent = data.user_code || "ERROR";
+                        if (!res.ok || !data.device_code) {
+                            document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
+                            document.getElementById("tvCodeStatusText").textContent = "❌ " + (data.error || ("Device code request failed (HTTP " + res.status + ")"));
+                            return;
+                        }
+                        document.getElementById("tvCodeStatusText").style.color = "#aaa";
+                        document.getElementById("tvCodeStatusText").textContent = "Waiting for you to enter the code for Jellyfin user '" + jfUser + "'...";
 
                     if (data.device_code) {
                         pollTimer = setInterval(async function () {
@@ -601,6 +637,12 @@
                                 }
                             } catch (e) { }
                         }, (data.interval || 5) * 1000);
+                    }
+                    } catch (err) {
+                        document.getElementById("tvCodeDisplayArea").style.display = "block";
+                        document.getElementById("tvUserCodeText").textContent = "ERROR";
+                        document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
+                        document.getElementById("tvCodeStatusText").textContent = "❌ " + (err && err.message ? err.message : "Request failed");
                     }
                 });
 
