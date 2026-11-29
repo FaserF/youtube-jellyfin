@@ -79,6 +79,17 @@ public class PluginConfiguration : BasePluginConfiguration
         BlockedChannels = string.Empty;
         EnableMostReplayedChapter = true;
         UserAccounts = new List<YouTubeUserAccountEntry>();
+        EnablePublicLibrary = false;
+        PublicLibraryForAllUsers = false;
+        PublicLibraryEnableTrending = true;
+        PublicLibraryEnableMostViewed = false;
+        PublicLibraryEnableGaming = false;
+        PublicLibraryEnableMusic = false;
+        PublicLibraryEnableNews = false;
+        PublicLibraryNewsCountry = "DE";
+        PublicLibraryCustomChannels = string.Empty;
+        PublicLibraryMaxItemsPerFeed = 20;
+        PublicLibraryStrmSubdir = "_public";
     }
 
     public bool EnableStreamingChannel { get; set; }
@@ -154,6 +165,19 @@ public class PluginConfiguration : BasePluginConfiguration
     public string BlockedChannels { get; set; }
     public bool EnableMostReplayedChapter { get; set; }
     public List<YouTubeUserAccountEntry> UserAccounts { get; set; }
+
+    // --- Public / Shared Library ---
+    public bool EnablePublicLibrary { get; set; }
+    public bool PublicLibraryForAllUsers { get; set; }
+    public bool PublicLibraryEnableTrending { get; set; }
+    public bool PublicLibraryEnableMostViewed { get; set; }
+    public bool PublicLibraryEnableGaming { get; set; }
+    public bool PublicLibraryEnableMusic { get; set; }
+    public bool PublicLibraryEnableNews { get; set; }
+    public string PublicLibraryNewsCountry { get; set; }
+    public string PublicLibraryCustomChannels { get; set; }
+    public int PublicLibraryMaxItemsPerFeed { get; set; }
+    public string PublicLibraryStrmSubdir { get; set; }
 
     public YouTubeUserAccountEntry? GetAccountForUser(string? usernameOrId)
     {

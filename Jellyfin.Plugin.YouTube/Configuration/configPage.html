@@ -28,6 +28,13 @@
                             <div id="ytDiagBadges" style="display:flex;flex-wrap:wrap;gap:8px;font-size:13px;">Checking plugin status...</div>
                         </div>
 
+                        <!-- Per-User Library Info -->
+                        <div id="ytUserLibraryInfo" style="background:#1a1a1d;border:1px solid #2e2e32;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;display:none;">
+                            <strong>📂 Your Personal YouTube Library Path:</strong>
+                            <span id="ytUserLibraryPath" style="margin-left:8px;color:#a0cfff;font-family:monospace;"></span>
+                            <div id="ytUserLibraryNote" style="margin-top:4px;color:#888;"></div>
+                        </div>
+
                         <!-- Step 1: OAuth & Account Linking -->
                         <div style="background:#18181b;border:1px solid #e50914;border-radius:8px;padding:16px;margin-bottom:16px;">
                             <h3 style="margin-top:0;color:#ff4d4d;">Step 1 — Link YouTube Account (TV Device Code)</h3>
@@ -267,6 +274,29 @@
                         </div>
                     </details>
 
+                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
+                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">🌐 Advanced: Public / Shared Library (Default: Off)</summary>
+                        <div style="margin-top:14px;">
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePublicLibrary" type="checkbox" is="emby-checkbox" /><span>Enable Public / Shared YouTube Library</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicLibraryForAllUsers" type="checkbox" is="emby-checkbox" /><span>Visible to all users (when unchecked: only visible in Public Mode / unlinked users)</span></label></div>
+                            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                                <div class="inputContainer" style="flex:1;min-width:160px;"><label class="inputLabel" for="txtPublicLibrarySubdir">Subdirectory Name (.strm)</label><input id="txtPublicLibrarySubdir" type="text" is="emby-input" placeholder="_public" /></div>
+                                <div class="inputContainer" style="flex:1;min-width:140px;"><label class="inputLabel" for="txtPublicLibraryMaxItems">Max Items per Feed</label><input id="txtPublicLibraryMaxItems" type="number" min="5" max="100" is="emby-input" /></div>
+                            </div>
+                            <hr style="border-color:#2e2e32;margin:10px 0;" />
+                            <div style="font-weight:bold;margin-bottom:8px;font-size:13px;color:#bbb;">Public Content Sources</div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableTrending" type="checkbox" is="emby-checkbox" /><span>🔥 Trending</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMostViewed" type="checkbox" is="emby-checkbox" /><span>📈 Most Viewed</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableGaming" type="checkbox" is="emby-checkbox" /><span>🎮 Gaming</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMusic" type="checkbox" is="emby-checkbox" /><span>🎵 Music</span></label></div>
+                            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                                <div class="checkboxContainer" style="margin-bottom:0;"><label class="emby-checkbox-label"><input id="chkPublicEnableNews" type="checkbox" is="emby-checkbox" /><span>📰 News</span></label></div>
+                                <div class="inputContainer" style="width:120px;margin-bottom:0;"><label class="inputLabel" for="txtPublicNewsCountry">Country (ISO)</label><input id="txtPublicNewsCountry" type="text" is="emby-input" placeholder="DE" maxlength="5" /></div>
+                            </div>
+                            <div class="inputContainer" style="margin-top:10px;"><label class="inputLabel" for="txtPublicCustomChannels">Custom Channels (comma-separated Channel IDs or @handles)</label><input id="txtPublicCustomChannels" type="text" is="emby-input" placeholder="e.g. @tagesschau, UC..." /></div>
+                        </div>
+                    </details>
+
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block">
                             <span>💾 Save Settings</span>
@@ -320,6 +350,24 @@
                     } catch (e) {
                         container.textContent = "Diagnostics error: " + (e && e.message ? e.message : "Unknown");
                     }
+
+                    // Load per-user library path info
+                    try {
+                        var libRes = await authFetch("/api/youtubePlugin/library/user-info");
+                        if (libRes.ok) {
+                            var libData = await libRes.json();
+                            var infoEl = document.getElementById("ytUserLibraryInfo");
+                            var pathEl = document.getElementById("ytUserLibraryPath");
+                            var noteEl = document.getElementById("ytUserLibraryNote");
+                            if (libData.isLinked && libData.strmLibraryPath) {
+                                pathEl.textContent = libData.strmLibraryPath;
+                                noteEl.textContent = libData.isPrimaryUser
+                                    ? "You are the primary user. Your YouTube library is at the root path above."
+                                    : "Your videos are isolated in your personal subfolder (never mixed with other users).";
+                                infoEl.style.display = "block";
+                            }
+                        }
+                    } catch (e) { /* non-critical */ }
                 }
 
                 async function loadUsersList() {
@@ -493,6 +541,17 @@
                         document.getElementById("txtTrailerLang").value = config.TrailerLanguage || "en-US";
                         document.getElementById("txtPreferredLang").value = config.PreferredLanguage || "en-US";
                         document.getElementById("txtPreferredRegion").value = config.PreferredRegion || "US";
+                        document.getElementById("chkEnablePublicLibrary").checked = config.EnablePublicLibrary === true;
+                        document.getElementById("chkPublicLibraryForAllUsers").checked = config.PublicLibraryForAllUsers === true;
+                        document.getElementById("txtPublicLibrarySubdir").value = config.PublicLibraryStrmSubdir || "_public";
+                        document.getElementById("txtPublicLibraryMaxItems").value = String(config.PublicLibraryMaxItemsPerFeed || 20);
+                        document.getElementById("chkPublicEnableTrending").checked = config.PublicLibraryEnableTrending !== false;
+                        document.getElementById("chkPublicEnableMostViewed").checked = config.PublicLibraryEnableMostViewed === true;
+                        document.getElementById("chkPublicEnableGaming").checked = config.PublicLibraryEnableGaming === true;
+                        document.getElementById("chkPublicEnableMusic").checked = config.PublicLibraryEnableMusic === true;
+                        document.getElementById("chkPublicEnableNews").checked = config.PublicLibraryEnableNews === true;
+                        document.getElementById("txtPublicNewsCountry").value = config.PublicLibraryNewsCountry || "DE";
+                        document.getElementById("txtPublicCustomChannels").value = config.PublicLibraryCustomChannels || "";
                         Dashboard.hideLoadingMsg();
                     });
                 });
@@ -618,6 +677,17 @@
                         config.TrailerLanguage = document.getElementById("txtTrailerLang").value.trim() || "en-US";
                         config.PreferredLanguage = document.getElementById("txtPreferredLang").value.trim() || "en-US";
                         config.PreferredRegion = document.getElementById("txtPreferredRegion").value.trim() || "US";
+                        config.EnablePublicLibrary = document.getElementById("chkEnablePublicLibrary").checked;
+                        config.PublicLibraryForAllUsers = document.getElementById("chkPublicLibraryForAllUsers").checked;
+                        config.PublicLibraryStrmSubdir = document.getElementById("txtPublicLibrarySubdir").value.trim() || "_public";
+                        config.PublicLibraryMaxItemsPerFeed = parseInt(document.getElementById("txtPublicLibraryMaxItems").value, 10) || 20;
+                        config.PublicLibraryEnableTrending = document.getElementById("chkPublicEnableTrending").checked;
+                        config.PublicLibraryEnableMostViewed = document.getElementById("chkPublicEnableMostViewed").checked;
+                        config.PublicLibraryEnableGaming = document.getElementById("chkPublicEnableGaming").checked;
+                        config.PublicLibraryEnableMusic = document.getElementById("chkPublicEnableMusic").checked;
+                        config.PublicLibraryEnableNews = document.getElementById("chkPublicEnableNews").checked;
+                        config.PublicLibraryNewsCountry = (document.getElementById("txtPublicNewsCountry").value.trim() || "DE").toUpperCase();
+                        config.PublicLibraryCustomChannels = document.getElementById("txtPublicCustomChannels").value.trim();
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);
                             loadDiagnostics();

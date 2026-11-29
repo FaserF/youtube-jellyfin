@@ -52,10 +52,82 @@ public class SyncYouTubeStrmTask : IScheduledTask
         CancellationToken cancellationToken,
         bool skipPrune = false)
     {
-        var targetDir = !string.IsNullOrWhiteSpace(config.StrmLibraryPath) ? config.StrmLibraryPath : "/data/youtube";
-        Directory.CreateDirectory(targetDir);
+        var baseDir = !string.IsNullOrWhiteSpace(config.StrmLibraryPath) ? config.StrmLibraryPath : "/data/youtube";
+        Directory.CreateDirectory(baseDir);
 
+        var totalAdded = 0;
+
+        // Build list of all users to sync: primary + all linked accounts
+        var usersToSync = new List<(string? UserKey, string TargetDir)>();
+
+        // Legacy primary user → writes into root dir for backward compat
         var primaryUser = !string.IsNullOrWhiteSpace(config.PrimaryJellyfinUser) ? config.PrimaryJellyfinUser : null;
+        if (!string.IsNullOrWhiteSpace(primaryUser))
+        {
+            usersToSync.Add((primaryUser, baseDir));
+        }
+
+        // All explicitly linked multi-user accounts → per-user subdirs
+        foreach (var acct in config.UserAccounts ?? new List<Configuration.YouTubeUserAccountEntry>())
+        {
+            if (string.IsNullOrWhiteSpace(acct.RefreshToken))
+            {
+                continue;
+            }
+
+            var uKey = !string.IsNullOrWhiteSpace(acct.JellyfinUser) ? acct.JellyfinUser : acct.JellyfinUserId;
+            if (string.IsNullOrWhiteSpace(uKey))
+            {
+                continue;
+            }
+
+            // Skip if this is the same as the primary user (already in root)
+            if (!string.IsNullOrWhiteSpace(primaryUser) &&
+                string.Equals(PluginConfiguration.NormalizeId(uKey), PluginConfiguration.NormalizeId(primaryUser), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var userDir = Path.Combine(baseDir, SanitizeFileName(uKey));
+            Directory.CreateDirectory(userDir);
+            usersToSync.Add((uKey, userDir));
+        }
+
+        // If no users configured, still run a public/anonymous sync in root
+        if (usersToSync.Count == 0)
+        {
+            usersToSync.Add((null, baseDir));
+        }
+
+        foreach (var (userKey, targetDir) in usersToSync)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            totalAdded += await PerformSyncForUserAsync(client, config, logger, cancellationToken, skipPrune, userKey, targetDir).ConfigureAwait(false);
+        }
+
+        if (config.EnableYouTubeMusic && config.EnableYouTubeMusicLibrary)
+        {
+            totalAdded += await PerformMusicSyncAsync(client, config, logger, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (config.EnablePublicLibrary)
+        {
+            totalAdded += await PerformPublicSyncAsync(client, config, logger, cancellationToken, skipPrune).ConfigureAwait(false);
+        }
+
+        return totalAdded;
+    }
+
+    private static async Task<int> PerformSyncForUserAsync(
+        YouTubeApiClient client,
+        PluginConfiguration config,
+        ILogger logger,
+        CancellationToken cancellationToken,
+        bool skipPrune,
+        string? userKey,
+        string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
         var totalAdded = 0;
 
         var watchLaterLimit = config.MaxWatchLaterVideos > 0 ? config.MaxWatchLaterVideos : 200;
@@ -76,7 +148,7 @@ public class SyncYouTubeStrmTask : IScheduledTask
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var feedVideos = await client.GetBrowseFeedAsync(browseId, primaryUser, limit, cancellationToken).ConfigureAwait(false);
+                var feedVideos = await client.GetBrowseFeedAsync(browseId, userKey, limit, cancellationToken).ConfigureAwait(false);
                 if (feedVideos.Count == 0)
                 {
                     continue;
@@ -88,17 +160,17 @@ public class SyncYouTubeStrmTask : IScheduledTask
             }
             catch (Exception ex)
             {
-                logger.LogDebug(ex, "Could not sync YouTube feed section {FolderName}", folderName);
+                logger.LogDebug(ex, "Could not sync YouTube feed section {FolderName} for user {User}", folderName, userKey ?? "anonymous");
             }
         }
 
-        // 1b. Sync Upcoming Livestreams & Scheduled Uploads ("07 - Geplante Streams & Live (Upcoming)") with future PremiereDates so Jellyfin's native 'Upcoming' tab populates!
+        // 1b. Sync Upcoming Livestreams & Scheduled Uploads
         try
         {
-            var upcomingVideos = await client.GetBrowseFeedAsync("FElive", primaryUser, 15, cancellationToken).ConfigureAwait(false);
+            var upcomingVideos = await client.GetBrowseFeedAsync("FElive", userKey, 15, cancellationToken).ConfigureAwait(false);
             if (upcomingVideos.Count == 0)
             {
-                upcomingVideos = await client.GetBrowseFeedAsync("FEtrending", primaryUser, 10, cancellationToken).ConfigureAwait(false);
+                upcomingVideos = await client.GetBrowseFeedAsync("FEtrending", userKey, 10, cancellationToken).ConfigureAwait(false);
             }
 
             if (upcomingVideos.Count > 0)
@@ -115,13 +187,13 @@ public class SyncYouTubeStrmTask : IScheduledTask
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Could not sync YouTube upcoming section");
+            logger.LogDebug(ex, "Could not sync YouTube upcoming section for user {User}", userKey ?? "anonymous");
         }
 
         // 2. Sync Subscribed Channels (A-Z) as individual Series folders
         var maxChannels = config.MaxSubscribedChannels > 0 ? config.MaxSubscribedChannels : 0;
         var videosPerChannel = config.VideosPerSubscribedChannel > 0 ? config.VideosPerSubscribedChannel : 50;
-        var channels = await client.GetSubscribedChannelsAsync(primaryUser, maxChannels, cancellationToken).ConfigureAwait(false);
+        var channels = await client.GetSubscribedChannelsAsync(userKey, maxChannels, cancellationToken).ConfigureAwait(false);
         channels = PrioritizeChannels(channels, config.PriorityChannels, maxChannels);
         var syncedChannelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -168,17 +240,17 @@ public class SyncYouTubeStrmTask : IScheduledTask
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Error scanning existing on-disk channel directories");
+            logger.LogDebug(ex, "Error scanning existing on-disk channel directories for user {User}", userKey ?? "anonymous");
         }
 
-        // 3. Sync User's Custom YouTube Playlists as Shows in the YouTube Library as well
+        // 3. Sync User's Custom YouTube Playlists as Shows
         try
         {
-            var playlists = await client.GetUserPlaylistsAsync(primaryUser, 20, cancellationToken).ConfigureAwait(false);
+            var playlists = await client.GetUserPlaylistsAsync(userKey, 20, cancellationToken).ConfigureAwait(false);
             foreach (var pl in playlists)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, primaryUser, 25, cancellationToken).ConfigureAwait(false);
+                var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, userKey, 25, cancellationToken).ConfigureAwait(false);
                 if (plVideos.Count == 0)
                 {
                     continue;
@@ -192,16 +264,118 @@ public class SyncYouTubeStrmTask : IScheduledTask
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Could not sync custom YouTube playlists to .strm folders");
+            logger.LogDebug(ex, "Could not sync custom YouTube playlists for user {User}", userKey ?? "anonymous");
         }
 
-        logger.LogInformation("YouTube .strm sync completed: {Added} new .strm pointers written across feeds and {Channels} subscribed channels", totalAdded, channels.Count);
+        logger.LogInformation(
+            "YouTube .strm sync for user '{User}': {Added} new .strm pointers across feeds and {Channels} subscribed channels",
+            userKey ?? "anonymous", totalAdded, channels.Count);
 
-        if (config.EnableYouTubeMusic && config.EnableYouTubeMusicLibrary)
+        return totalAdded;
+    }
+
+    public static async Task<int> PerformPublicSyncAsync(
+        YouTubeApiClient client,
+        PluginConfiguration config,
+        ILogger logger,
+        CancellationToken cancellationToken,
+        bool skipPrune = false)
+    {
+        var baseDir = !string.IsNullOrWhiteSpace(config.StrmLibraryPath) ? config.StrmLibraryPath : "/data/youtube";
+        var subdir = !string.IsNullOrWhiteSpace(config.PublicLibraryStrmSubdir) ? config.PublicLibraryStrmSubdir : "_public";
+        var publicDir = Path.Combine(baseDir, subdir);
+        Directory.CreateDirectory(publicDir);
+
+        var limit = config.PublicLibraryMaxItemsPerFeed > 0 ? config.PublicLibraryMaxItemsPerFeed : 20;
+        var totalAdded = 0;
+
+        var feedSources = new List<(string BrowseId, string FolderName, bool Enabled)>
         {
-            totalAdded += await PerformMusicSyncAsync(client, config, logger, cancellationToken).ConfigureAwait(false);
+            ("FEtrending",         "🔥 Trending",   config.PublicLibraryEnableTrending),
+            ("FEmost_viewed",      "📈 Most Viewed", config.PublicLibraryEnableMostViewed),
+            ("FEgaming",           "🎮 Gaming",      config.PublicLibraryEnableGaming),
+            ("FEmusic",            "🎵 Music",       config.PublicLibraryEnableMusic),
+        };
+
+        foreach (var (browseId, folderName, enabled) in feedSources)
+        {
+            if (!enabled)
+            {
+                continue;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var videos = await client.GetBrowseFeedAsync(browseId, null, limit, cancellationToken).ConfigureAwait(false);
+                if (videos.Count > 0)
+                {
+                    var seasonDir = Path.Combine(publicDir, folderName, "Season 01");
+                    Directory.CreateDirectory(seasonDir);
+                    totalAdded += await WriteStrmVideosAsync(seasonDir, videos, config, cancellationToken, skipPrune).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Could not sync public YouTube feed {Feed}", browseId);
+            }
         }
 
+        // News (country-specific)
+        if (config.PublicLibraryEnableNews)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var country = !string.IsNullOrWhiteSpace(config.PublicLibraryNewsCountry)
+                    ? config.PublicLibraryNewsCountry.ToUpperInvariant()
+                    : "DE";
+                var newsVideos = await client.GetBrowseFeedAsync("FEnews_top_stories", null, limit, cancellationToken).ConfigureAwait(false);
+                if (newsVideos.Count > 0)
+                {
+                    var newsDir = Path.Combine(publicDir, $"📰 News ({country})", "Season 01");
+                    Directory.CreateDirectory(newsDir);
+                    totalAdded += await WriteStrmVideosAsync(newsDir, newsVideos, config, cancellationToken, skipPrune).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Could not sync public YouTube news feed");
+            }
+        }
+
+        // Custom channels (comma-separated channel IDs or @handles)
+        if (!string.IsNullOrWhiteSpace(config.PublicLibraryCustomChannels))
+        {
+            var channelTokens = config.PublicLibraryCustomChannels
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .ToList();
+
+            foreach (var channelToken in channelTokens)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    // Strip leading @ if present — GetChannelRssFeedAsync handles both IDs and handles
+                    var channelId = channelToken.TrimStart('@');
+                    var videos = await client.GetChannelRssFeedAsync(channelId, limit, cancellationToken).ConfigureAwait(false);
+                    if (videos.Count > 0)
+                    {
+                        var safeTitle = SanitizeFileName(channelToken);
+                        var chanDir = Path.Combine(publicDir, $"{safeTitle} [YouTubeChannel-{channelId}]", "Season 01");
+                        Directory.CreateDirectory(chanDir);
+                        totalAdded += await WriteStrmVideosAsync(chanDir, videos, config, cancellationToken, skipPrune).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(ex, "Could not sync public YouTube channel {Channel}", channelToken);
+                }
+            }
+        }
+
+        logger.LogInformation("YouTube public library sync: {Added} new .strm files written to {Dir}", totalAdded, publicDir);
         return totalAdded;
     }
 

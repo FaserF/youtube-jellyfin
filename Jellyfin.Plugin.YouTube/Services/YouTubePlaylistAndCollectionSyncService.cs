@@ -78,7 +78,6 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
         try
         {
             var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-            var primaryUser = config.PrimaryJellyfinUser ?? string.Empty;
 
             using var client = new YouTubeApiClient(
                 _httpClientFactory.CreateClient("YouTube"),
@@ -105,8 +104,43 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
                 return;
             }
 
+            // Build list of all users to sync collections for
+            var usersToSync = new List<string?>();
+            var primaryUser = !string.IsNullOrWhiteSpace(config.PrimaryJellyfinUser) ? config.PrimaryJellyfinUser : null;
+            if (!string.IsNullOrWhiteSpace(primaryUser))
+            {
+                usersToSync.Add(primaryUser);
+            }
+
+            foreach (var acct in config.UserAccounts ?? new List<YouTubeUserAccountEntry>())
+            {
+                if (string.IsNullOrWhiteSpace(acct.RefreshToken))
+                {
+                    continue;
+                }
+
+                var uKey = !string.IsNullOrWhiteSpace(acct.JellyfinUser) ? acct.JellyfinUser : acct.JellyfinUserId;
+                if (string.IsNullOrWhiteSpace(uKey))
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(primaryUser) &&
+                    string.Equals(PluginConfiguration.NormalizeId(uKey), PluginConfiguration.NormalizeId(primaryUser), StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                usersToSync.Add(uKey);
+            }
+
+            if (usersToSync.Count == 0)
+            {
+                usersToSync.Add(null);
+            }
+
             Guid.TryParse(config.PrimaryJellyfinUserId, out var userGuid);
-            if (userGuid == Guid.Empty)
+            if (userGuid == Guid.Empty && !string.IsNullOrWhiteSpace(primaryUser))
             {
                 var userObj = _userManager.GetUserByName(primaryUser);
                 if (userObj != null)
@@ -115,7 +149,7 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
                 }
             }
 
-            // Clean up any legacy Jellyfin Playlists previously created by the plugin so the separate 'Playlists' tab is removed
+            // Clean up legacy playlists once
             try
             {
                 var legacyPlaylists = _libraryManager.GetItemList(new InternalItemsQuery
@@ -135,46 +169,68 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
                 _logger.LogDebug(ex, "Could not purge legacy YouTube playlists");
             }
 
-            // 1. Sync Native Jellyfin Collections in 'Sammlungen' (Watch Later, Liked Videos, Subscriptions)
-            var collectionFeeds = new (string Name, string BrowseId)[]
-            {
-                ("YouTube: Watch Later", "VLWL"),
-                ("YouTube: Liked Videos", "VLLV"),
-                ("YouTube: Recommendations", "FEwhat_to_watch"),
-                ("YouTube: Subscriptions", "FEsubscriptions")
-            };
-
-            foreach (var (colName, browseId) in collectionFeeds)
+            // Sync collections for each user (use username prefix in collection name for multi-user)
+            foreach (var userKey in usersToSync)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var feedVideos = await client.GetBrowseFeedAsync(browseId, primaryUser, 30, cancellationToken).ConfigureAwait(false);
-                var itemIds = feedVideos
-                    .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && videoMap.ContainsKey(v.VideoId))
-                    .Select(v => videoMap[v.VideoId].Id)
-                    .Distinct()
-                    .ToList();
+                var isOnlyUser = usersToSync.Count == 1;
+                var collPrefix = (isOnlyUser || string.IsNullOrWhiteSpace(userKey)) ? "YouTube" : $"YouTube [{userKey}]";
 
-                if (itemIds.Count > 0)
+                // 1. Sync feed-based collections
+                var collectionFeeds = new (string Name, string BrowseId)[]
                 {
-                    await UpsertCollectionOnlyAsync(colName, itemIds).ConfigureAwait(false);
+                    ($"{collPrefix}: Watch Later", "VLWL"),
+                    ($"{collPrefix}: Liked Videos", "VLLV"),
+                    ($"{collPrefix}: Recommendations", "FEwhat_to_watch"),
+                    ($"{collPrefix}: Subscriptions", "FEsubscriptions")
+                };
+
+                foreach (var (colName, browseId) in collectionFeeds)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var feedVideos = await client.GetBrowseFeedAsync(browseId, userKey, 30, cancellationToken).ConfigureAwait(false);
+                        var itemIds = feedVideos
+                            .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && videoMap.ContainsKey(v.VideoId))
+                            .Select(v => videoMap[v.VideoId].Id)
+                            .Distinct()
+                            .ToList();
+
+                        if (itemIds.Count > 0)
+                        {
+                            await UpsertCollectionOnlyAsync(colName, itemIds).ConfigureAwait(false);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogDebug(ex, "Could not sync feed collection '{Name}' for user {User}", colName, userKey ?? "anonymous");
+                    }
                 }
-            }
 
-            // 2. Sync Custom User Playlists from YouTube into BoxSet Collections
-            var customPlaylists = await client.GetUserPlaylistsAsync(primaryUser, 20, cancellationToken).ConfigureAwait(false);
-            foreach (var pl in customPlaylists)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, primaryUser, 30, cancellationToken).ConfigureAwait(false);
-                var itemIds = plVideos
-                    .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && videoMap.ContainsKey(v.VideoId))
-                    .Select(v => videoMap[v.VideoId].Id)
-                    .Distinct()
-                    .ToList();
-
-                if (itemIds.Count > 0)
+                // 2. Sync custom playlists
+                try
                 {
-                    await UpsertCollectionOnlyAsync($"YouTube: {pl.Title}", itemIds).ConfigureAwait(false);
+                    var customPlaylists = await client.GetUserPlaylistsAsync(userKey, 20, cancellationToken).ConfigureAwait(false);
+                    foreach (var pl in customPlaylists)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, userKey, 30, cancellationToken).ConfigureAwait(false);
+                        var itemIds = plVideos
+                            .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && videoMap.ContainsKey(v.VideoId))
+                            .Select(v => videoMap[v.VideoId].Id)
+                            .Distinct()
+                            .ToList();
+
+                        if (itemIds.Count > 0)
+                        {
+                            await UpsertCollectionOnlyAsync($"{collPrefix}: {pl.Title}", itemIds).ConfigureAwait(false);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Could not sync custom playlists for user {User}", userKey ?? "anonymous");
                 }
             }
 
@@ -216,6 +272,7 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
 
                 if (audioMap.Count > 0)
                 {
+                    var primaryKey = usersToSync.FirstOrDefault();
                     var musicFeeds = new (string Name, string BrowseId)[]
                     {
                         ("YouTube Music: Supermix & Charts", "FEmusic"),
@@ -225,16 +282,23 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
 
                     foreach (var (colName, browseId) in musicFeeds)
                     {
-                        var tracks = await client.GetBrowseFeedAsync(browseId, primaryUser, 30, cancellationToken).ConfigureAwait(false);
-                        var trackIds = tracks
-                            .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && audioMap.ContainsKey(v.VideoId))
-                            .Select(v => audioMap[v.VideoId].Id)
-                            .Distinct()
-                            .ToList();
-
-                        if (trackIds.Count > 0)
+                        try
                         {
-                            await UpsertCollectionOnlyAsync(colName, trackIds).ConfigureAwait(false);
+                            var tracks = await client.GetBrowseFeedAsync(browseId, primaryKey, 30, cancellationToken).ConfigureAwait(false);
+                            var trackIds = tracks
+                                .Where(v => !string.IsNullOrWhiteSpace(v.VideoId) && audioMap.ContainsKey(v.VideoId))
+                                .Select(v => audioMap[v.VideoId].Id)
+                                .Distinct()
+                                .ToList();
+
+                            if (trackIds.Count > 0)
+                            {
+                                await UpsertCollectionOnlyAsync(colName, trackIds).ConfigureAwait(false);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogDebug(ex, "Could not sync YouTube Music collection '{Name}'", colName);
                         }
                     }
                 }

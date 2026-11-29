@@ -288,12 +288,12 @@ public partial class YouTubeApiClient
                                 2160 => hdr ? "4K UHD HDR" : "4K UHD",
                                 1440 => hdr ? "1440p QHD HDR" : "1440p QHD",
                                 1080 => fps2 >= 50 ? "1080p60 Full HD" : (hdr ? "1080p Full HD HDR" : "1080p Full HD"),
-                                720  => fps2 >= 50 ? "720p60 HD" : "720p HD",
-                                480  => "480p SD",
-                                360  => "360p SD",
-                                240  => "240p LD",
-                                144  => "144p LD",
-                                _    => $"{h}p"
+                                720 => fps2 >= 50 ? "720p60 HD" : "720p HD",
+                                480 => "480p SD",
+                                360 => "360p SD",
+                                240 => "240p LD",
+                                144 => "144p LD",
+                                _ => $"{h}p"
                             };
                             return new YouTubeVideoFormatDto
                             {

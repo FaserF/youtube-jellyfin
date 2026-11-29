@@ -45,7 +45,6 @@ public class YouTubePluginController : ControllerBase
         new(_httpClientFactory.CreateClient("YouTube"), _loggerFactory.CreateLogger<YouTubeApiClient>());
 
     [HttpGet("diagnostics")]
-    [Authorize(Policy = "RequiresElevation")]
     public ActionResult GetDiagnostics()
     {
         var config = Config;
@@ -935,12 +934,62 @@ public class YouTubePluginController : ControllerBase
         return Ok(new { success = ok, channelId });
     }
 
+    [HttpGet("library/user-info")]
+    public ActionResult GetUserLibraryInfo()
+    {
+        if (!ControllerAuthHelper.TryGetCaller(User, _userManager, out var caller) || caller == null)
+        {
+            return Unauthorized();
+        }
+
+        var config = Config;
+        var baseDir = !string.IsNullOrWhiteSpace(config.StrmLibraryPath) ? config.StrmLibraryPath : "/data/youtube";
+
+        string userDir;
+        bool isPrimary;
+        if (config.IsPrimaryUser(caller.Username) || config.IsPrimaryUser(caller.UserId.ToString("N")))
+        {
+            userDir = baseDir;
+            isPrimary = true;
+        }
+        else
+        {
+            var acct = config.GetAccountForUser(caller.Username) ?? config.GetAccountForUser(caller.UserId.ToString("N"));
+            if (acct != null)
+            {
+                var key = !string.IsNullOrWhiteSpace(acct.JellyfinUser) ? acct.JellyfinUser : caller.Username;
+                userDir = Path.Combine(baseDir, ScheduledTasks.SyncYouTubeStrmTask.SanitizeFileName(key));
+            }
+            else
+            {
+                userDir = string.Empty;
+            }
+
+            isPrimary = false;
+        }
+
+        return Ok(new
+        {
+            username = caller.Username,
+            userId = caller.UserId.ToString("N"),
+            strmLibraryPath = userDir,
+            isPrimaryUser = isPrimary,
+            isLinked = !string.IsNullOrWhiteSpace(userDir),
+            baseLibraryPath = baseDir
+        });
+    }
+
     [HttpPost("library/sync")]
     [Authorize(Policy = "RequiresElevation")]
     public async Task<ActionResult> SyncLibrary([FromServices] Services.YouTubePlaylistAndCollectionSyncService playlistSyncService, CancellationToken cancellationToken)
     {
         using var client = CreateClient();
         var count = await ScheduledTasks.SyncYouTubeStrmTask.PerformSyncAsync(client, Config, _logger, cancellationToken).ConfigureAwait(false);
+        if (Config.EnablePublicLibrary)
+        {
+            count += await ScheduledTasks.SyncYouTubeStrmTask.PerformPublicSyncAsync(client, Config, _logger, cancellationToken).ConfigureAwait(false);
+        }
+
         _libraryManager.QueueLibraryScan();
         _ = Task.Run(() => playlistSyncService.SyncAllAsync(CancellationToken.None));
         return Ok(new { success = true, videosSynced = count });

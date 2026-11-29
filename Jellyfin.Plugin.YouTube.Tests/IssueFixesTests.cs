@@ -193,13 +193,17 @@ public class IssueFixesTests
     }
 
     [Fact]
-    public void GetDiagnostics_ShouldRequireAdminElevation_AndReturnStatusPayload()
+    public void GetDiagnostics_ShouldAllowAuthenticatedUsers_AndReturnStatusPayload()
     {
         var method = typeof(YouTubePluginController).GetMethod(nameof(YouTubePluginController.GetDiagnostics));
         method.Should().NotBeNull();
-        var auth = method!.GetCustomAttribute<AuthorizeAttribute>();
-        auth.Should().NotBeNull();
-        auth!.Policy.Should().Be("RequiresElevation");
+        var methodAuth = method!.GetCustomAttribute<AuthorizeAttribute>();
+        var classAuth = typeof(YouTubePluginController).GetCustomAttribute<AuthorizeAttribute>();
+        (methodAuth ?? classAuth).Should().NotBeNull();
+        if (methodAuth != null)
+        {
+            methodAuth.Policy.Should().BeNullOrEmpty();
+        }
 
         var controller = new YouTubePluginController(
             new Mock<IHttpClientFactory>().Object,
@@ -213,6 +217,18 @@ public class IssueFixesTests
         doc.RootElement.TryGetProperty("ytDlpPath", out _).Should().BeTrue();
         doc.RootElement.TryGetProperty("oauthConfigured", out _).Should().BeTrue();
         doc.RootElement.TryGetProperty("strmPathWritable", out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public void PublicLibraryDefaults_ShouldBeDisabledByDefault_WithGermanyNewsRegion()
+    {
+        var cfg = new PluginConfiguration();
+        cfg.EnablePublicLibrary.Should().BeFalse();
+        cfg.PublicLibraryForAllUsers.Should().BeFalse();
+        cfg.PublicLibraryNewsCountry.Should().Be("DE");
+        cfg.PublicLibraryStrmSubdir.Should().Be("_public");
+        cfg.PublicLibraryMaxItemsPerFeed.Should().Be(20);
+        cfg.PublicLibraryEnableTrending.Should().BeTrue();
     }
 
     [Fact]

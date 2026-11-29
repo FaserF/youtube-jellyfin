@@ -73,7 +73,7 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
     public bool IsEnabledFor(string userId)
     {
         var config = Config;
-        return config.EnableStreamingChannel && (config.EnablePublicFallbackForUnlinkedUsers || ResolveAccountForUser(config, userId) != null);
+        return config.EnableStreamingChannel && (config.EnablePublicFallbackForUnlinkedUsers || config.EnablePublicLibrary || ResolveAccountForUser(config, userId) != null);
     }
 
     public string GetCacheKey(string? userId)
@@ -131,12 +131,23 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
                         });
                     }
                 }
+
+                if (config.EnablePublicLibrary && config.PublicLibraryForAllUsers)
+                {
+                    AddPublicLibraryTabs(items, config);
+                }
             }
             else
             {
                 var publicCategories = new List<(string Id, string Title, string Overview)>();
 
-                if (config.EnableTrendingTab)
+                // Public Library tabs (admin-configured shared content)
+                if (config.EnablePublicLibrary)
+                {
+                    AddPublicLibraryTabs(items, config);
+                }
+
+                if (config.EnableTrendingTab && !config.EnablePublicLibrary)
                     publicCategories.Add(("cat_trending", "🔥 Trending (Public)", "Currently trending videos on YouTube (Unlinked Public Mode)"));
 
                 if (config.EnableRecommendationsTab)
@@ -145,10 +156,10 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
                 if (config.EnableTrailersCategoryTab)
                     publicCategories.Add(("cat_trailers", "🎬 Movie & TV Trailers", "Current theatrical and movie trailers in high definition"));
 
-                if (config.EnableGamingTab)
+                if (config.EnableGamingTab && !config.EnablePublicLibrary)
                     publicCategories.Add(("cat_gaming", "🎮 Gaming (Public)", "Popular gaming videos"));
 
-                if (config.EnableMusicCategoryTab)
+                if (config.EnableMusicCategoryTab && !config.EnablePublicLibrary)
                     publicCategories.Add(("cat_music", "🎵 Music (Public)", "Popular music videos"));
 
                 if (config.EnableLiveTab)
@@ -333,6 +344,17 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
             return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
         }
 
+        // Public Library custom channel folder
+        if (query.FolderId.StartsWith("pub_ch_", StringComparison.Ordinal))
+        {
+            var channelId = query.FolderId.Substring("pub_ch_".Length).TrimStart('@');
+            var limit = config.PublicLibraryMaxItemsPerFeed > 0 ? config.PublicLibraryMaxItemsPerFeed : 20;
+            var chVideos = await client.GetChannelRssFeedAsync(channelId, limit, cancellationToken).ConfigureAwait(false);
+            var chItems = await EnrichAndMapVideosAsync(client, chVideos, cancellationToken).ConfigureAwait(false);
+            chItems = ApplySortAndPaging(chItems, query);
+            return new ChannelItemResult { Items = chItems, TotalRecordCount = chItems.Count };
+        }
+
         // Standard Category Feeds
         var browseId = query.FolderId switch
         {
@@ -345,10 +367,21 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
             "cat_gaming" => "FEgaming",
             "cat_music" => "FEmusic",
             "cat_live" => "FElive",
+            // Public Library feeds (unauthenticated)
+            "pub_trending" => "FEtrending",
+            "pub_most_viewed" => "FEmost_viewed",
+            "pub_gaming" => "FEgaming",
+            "pub_music" => "FEmusic",
+            "pub_news" => "FEnews_top_stories",
             _ => "FEwhat_to_watch"
         };
 
-        var feedVideos = await client.GetBrowseFeedAsync(browseId, effectiveUserKey, 50, cancellationToken).ConfigureAwait(false);
+        // Public library tabs are always fetched anonymously
+        var feedUserKey = query.FolderId?.StartsWith("pub_", StringComparison.Ordinal) == true
+            ? null
+            : effectiveUserKey;
+
+        var feedVideos = await client.GetBrowseFeedAsync(browseId, feedUserKey, 50, cancellationToken).ConfigureAwait(false);
         var feedItems = await EnrichAndMapVideosAsync(client, feedVideos, cancellationToken).ConfigureAwait(false);
         feedItems = ApplySortAndPaging(feedItems, query);
         return new ChannelItemResult { Items = feedItems, TotalRecordCount = feedItems.Count };
@@ -658,4 +691,47 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
     }
 
     public IEnumerable<ImageType> GetSupportedChannelImages() => new[] { ImageType.Primary, ImageType.Thumb, ImageType.Backdrop };
+
+    private static void AddPublicLibraryTabs(List<ChannelItemInfo> items, PluginConfiguration config)
+    {
+        if (config.PublicLibraryEnableTrending)
+        {
+            items.Add(new ChannelItemInfo { Id = "pub_trending", Name = "🔥 Trending (Public)", Overview = "Currently trending videos on YouTube", Type = ChannelItemType.Folder });
+        }
+        if (config.PublicLibraryEnableMostViewed)
+        {
+            items.Add(new ChannelItemInfo { Id = "pub_most_viewed", Name = "📈 Most Viewed (Public)", Overview = "Most viewed videos on YouTube", Type = ChannelItemType.Folder });
+        }
+        if (config.PublicLibraryEnableGaming)
+        {
+            items.Add(new ChannelItemInfo { Id = "pub_gaming", Name = "🎮 Gaming (Public)", Overview = "Popular gaming videos", Type = ChannelItemType.Folder });
+        }
+        if (config.PublicLibraryEnableMusic)
+        {
+            items.Add(new ChannelItemInfo { Id = "pub_music", Name = "🎵 Music (Public)", Overview = "Popular music videos", Type = ChannelItemType.Folder });
+        }
+        if (config.PublicLibraryEnableNews)
+        {
+            var country = !string.IsNullOrWhiteSpace(config.PublicLibraryNewsCountry)
+                ? config.PublicLibraryNewsCountry.ToUpperInvariant()
+                : "DE";
+            items.Add(new ChannelItemInfo { Id = "pub_news", Name = $"📰 News ({country})", Overview = $"Top news stories ({country})", Type = ChannelItemType.Folder });
+        }
+        if (!string.IsNullOrWhiteSpace(config.PublicLibraryCustomChannels))
+        {
+            var tokens = config.PublicLibraryCustomChannels
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(t => !string.IsNullOrWhiteSpace(t));
+            foreach (var token in tokens)
+            {
+                items.Add(new ChannelItemInfo
+                {
+                    Id = $"pub_ch_{token}",
+                    Name = $"📺 {token} (Public)",
+                    Overview = $"Public YouTube channel: {token}",
+                    Type = ChannelItemType.Folder
+                });
+            }
+        }
+    }
 }
