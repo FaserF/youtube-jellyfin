@@ -340,8 +340,38 @@
 
                 function authFetch(url, options) {
                     options = options || {};
-                    var headers = new Headers(options.headers || {});
                     var client = getApiClient();
+                    var resolvedUrl = (client && typeof client.getUrl === "function")
+                        ? client.getUrl(url.replace(/^\/+/, ""))
+                        : url;
+                    if (client && typeof client.fetch === "function") {
+                        var reqHeaders = {};
+                        if (options.headers) {
+                            if (typeof options.headers.forEach === "function") {
+                                options.headers.forEach(function (v, k) { reqHeaders[k] = v; });
+                            } else {
+                                reqHeaders = Object.assign({}, options.headers);
+                            }
+                        }
+                        var fetchReq = {
+                            url: resolvedUrl,
+                            type: (options.method || "GET").toUpperCase(),
+                            headers: reqHeaders
+                        };
+                        if (options.body !== undefined) {
+                            fetchReq.data = options.body;
+                        }
+                        if (reqHeaders["Content-Type"] || reqHeaders["content-type"]) {
+                            fetchReq.contentType = reqHeaders["Content-Type"] || reqHeaders["content-type"];
+                        }
+                        return client.fetch(fetchReq, true).catch(function (err) {
+                            if (err && typeof err.status === "number") {
+                                return err;
+                            }
+                            throw err;
+                        });
+                    }
+                    var headers = new Headers(options.headers || {});
                     var token = getAuthToken(client);
                     if (token) {
                         headers.set("X-Emby-Token", token);
@@ -349,9 +379,6 @@
                         headers.set("Authorization", 'MediaBrowser Client="Jellyfin Web", Device="Browser", DeviceId="youtube-plugin", Version="12.0.0", Token="' + token + '"');
                     }
                     options.headers = headers;
-                    var resolvedUrl = (client && typeof client.getUrl === "function")
-                        ? client.getUrl(url.replace(/^\/+/, ""))
-                        : url;
                     return fetch(resolvedUrl, options);
                 }
 
