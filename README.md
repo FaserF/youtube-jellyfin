@@ -72,7 +72,7 @@ When using your own Google Cloud project for OAuth 2.0:
 
 Standard YouTube plugins for Jellyfin typically rely on downloading gigabytes of video files to disk or provide barebones channel folders that fail to populate native Jellyfin library views.
 
-**`Jellyfin.Plugin.YouTube`** is engineered from the ground up on the same architectural standard as [`crunchyroll-jellyfin`](https://github.com/FaserF/crunchyroll-jellyfin) to serve as a **complete native YouTube and YouTube Music integration for Jellyfin**:
+**`Jellyfin.Plugin.YouTube`** is engineered from the ground up on the same architectural standard as `crunchyroll-jellyfin` to serve as a **complete native YouTube and YouTube Music integration for Jellyfin**:
 
 - **Zero Disk Footprint:** Videos and music tracks are represented as lightweight `<100 byte` `.strm` pointer files and live Channel items. Media streams are resolved on-demand at playback time.
 - **Native YouTube Features in Jellyfin 12.x:** Includes **DeArrow** anti-clickbait titles & neutral thumbnails, **YouTube Shorts** & **Channel Blocklist** filtering, **SponsorBlock** skip segments (`MediaSegments`) + `poi_highlight` & **"Most Replayed" heatmap** timeline chapters, and native **Creator `PersonInfo` / Studios / Genres / Tags / RYD Rating** mapping across all Jellyfin clients.
