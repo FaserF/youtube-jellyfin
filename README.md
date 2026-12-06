@@ -72,7 +72,7 @@ When using your own Google Cloud project for OAuth 2.0:
 
 Standard YouTube plugins for Jellyfin typically rely on downloading gigabytes of video files to disk or provide barebones channel folders that fail to populate native Jellyfin library views.
 
-**`Jellyfin.Plugin.YouTube`** is engineered from the ground up on the same architectural standard as [`crunchyroll-jellyfin`](https://github.com/FaserF/crunchyroll-jellyfin) to serve as a **complete native YouTube and YouTube Music integration for Jellyfin**:
+**`Jellyfin.Plugin.YouTube`** is engineered from the ground up on the same architectural standard as `crunchyroll-jellyfin` to serve as a **complete native YouTube and YouTube Music integration for Jellyfin**:
 
 - **Zero Disk Footprint:** Videos and music tracks are represented as lightweight `<100 byte` `.strm` pointer files and live Channel items. Media streams are resolved on-demand at playback time.
 - **Native YouTube Features in Jellyfin 12.x:** Includes **DeArrow** anti-clickbait titles & neutral thumbnails, **YouTube Shorts** & **Channel Blocklist** filtering, **SponsorBlock** skip segments (`MediaSegments`) + `poi_highlight` & **"Most Replayed" heatmap** timeline chapters, and native **Creator `PersonInfo` / Studios / Genres / Tags / RYD Rating** mapping across all Jellyfin clients.
@@ -492,10 +492,12 @@ All endpoints are hosted by `YouTubePluginController` under `/api/youtubePlugin`
 ## 🛠️ Installation, Deployment & Building from Source
 
 ### Prerequisites & `yt-dlp` Setup (Essential for Fast Playback)
+
 - **Jellyfin Server:** `10.11.0` or newer (`.NET 10.0` runtime).
 - **`yt-dlp` Binary:** YouTube streams require `yt-dlp` to resolve formats and manifests. If `yt-dlp` is missing, videos will fail to resolve and Jellyfin will hang in infinite probing loops.
 
 #### Installing `yt-dlp` in Docker Containers (Recommended: `/config/bin/yt-dlp`)
+
 Because container file systems are often read-only or reset on container updates, place the standalone executable into your persistent Jellyfin config directory:
 
 ```bash
@@ -530,9 +532,11 @@ The compiled plugin assembly (`Jellyfin.Plugin.YouTube.dll`, including embedded 
 ### Deploy to Jellyfin (Docker / Komodo)
 
 1. Copy `Jellyfin.Plugin.YouTube.dll` into your Jellyfin plugins directory:
+
    ```text
    /opt/docker/data/jellyfin/config/plugins/YouTube/Jellyfin.Plugin.YouTube.dll
    ```
+
 2. Restart the Jellyfin container via **Komodo Core API / Web UI** (`DeployStack` / `RestartContainer`).
 3. On startup, `YouTubeStartupService` will automatically:
    - Provision the **YouTube** (`tvshows`) and **YouTube Music** (`music`) libraries.
