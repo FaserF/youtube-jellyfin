@@ -8,6 +8,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn>
     <JellyfinBinDir Condition="'$(JellyfinBinDir)' == ''">/jellyfin-bin</JellyfinBinDir>
   </PropertyGroup>
 
@@ -19,7 +20,7 @@
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageReference Include="Moq" Version="4.21.0" />
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="FluentAssertions" Version="7.2.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -71,11 +71,15 @@ public class SyncYouTubeWatchHistoryTask : IScheduledTask
             return;
         }
 
-        var allLibraryItems = _libraryManager.GetItemList(new InternalItemsQuery
-        {
-            IncludeItemTypes = new[] { BaseItemKind.Episode, BaseItemKind.Movie },
-            Recursive = true
-        });
+        var ytFolders = _libraryManager.GetVirtualFolders()
+            .Where(vf => (!string.IsNullOrWhiteSpace(vf.Name) && vf.Name.Contains("youtube", StringComparison.OrdinalIgnoreCase)) ||
+                         (vf.Locations != null && vf.Locations.Any(l => l.Contains("youtube", StringComparison.OrdinalIgnoreCase))))
+            .Select(vf => Guid.TryParse(vf.ItemId, out var g) ? g : Guid.Empty)
+            .Where(g => g != Guid.Empty)
+            .ToList();
+
+        var videoIndex = new Dictionary<string, BaseItem>(StringComparer.OrdinalIgnoreCase);
+        var indexLoaded = false;
 
         for (var i = 0; i < accounts.Count; i++)
         {
@@ -88,21 +92,54 @@ public class SyncYouTubeWatchHistoryTask : IScheduledTask
 
             try
             {
-                var historyItems = await client.GetBrowseFeedAsync("FEhistory", account.JellyfinUser, 60, cancellationToken).ConfigureAwait(false);
+                using var feedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                feedCts.CancelAfter(TimeSpan.FromSeconds(20));
+                var historyItems = await client.GetBrowseFeedAsync("FEhistory", account.JellyfinUser, 60, feedCts.Token).ConfigureAwait(false);
+                if (historyItems.Count == 0)
+                {
+                    progress.Report((double)(i + 1) / accounts.Count * 100.0);
+                    continue;
+                }
+
+                if (!indexLoaded)
+                {
+                    indexLoaded = true;
+                    var allLibraryItems = ytFolders.Count > 0
+                        ? ytFolders.SelectMany(fid => _libraryManager.GetItemList(new InternalItemsQuery
+                        {
+                            ParentId = fid,
+                            IncludeItemTypes = new[] { BaseItemKind.Episode, BaseItemKind.Movie },
+                            Recursive = true
+                        })).ToList()
+                        : _libraryManager.GetItemList(new InternalItemsQuery
+                        {
+                            HasAnyProviderId = new Dictionary<string, string> { { "YouTube", string.Empty } },
+                            IncludeItemTypes = new[] { BaseItemKind.Episode, BaseItemKind.Movie },
+                            Recursive = true
+                        });
+
+                    foreach (var item in allLibraryItems)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var vid = YouTubeIdKeys.GetVideoId(item.ProviderIds) ?? YouTubeIdKeys.ExtractVideoIdFromPath(item.Path);
+                        if (!string.IsNullOrWhiteSpace(vid) && !videoIndex.ContainsKey(vid))
+                        {
+                            videoIndex[vid] = item;
+                        }
+                    }
+                }
+
                 var updated = 0;
 
                 foreach (var ytItem in historyItems)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (string.IsNullOrWhiteSpace(ytItem.VideoId))
                     {
                         continue;
                     }
 
-                    var candidate = allLibraryItems.FirstOrDefault(e =>
-                        string.Equals(YouTubeIdKeys.GetVideoId(e.ProviderIds), ytItem.VideoId, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(YouTubeIdKeys.ExtractVideoIdFromPath(e.Path), ytItem.VideoId, StringComparison.OrdinalIgnoreCase));
-
-                    if (candidate == null)
+                    if (!videoIndex.TryGetValue(ytItem.VideoId, out var candidate))
                     {
                         continue;
                     }
@@ -181,6 +218,10 @@ public class SyncYouTubeWatchHistoryTask : IScheduledTask
                 }
 
                 _logger.LogInformation("YouTube history sync for user '{User}': {Updated} items updated", account.JellyfinUser, updated);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

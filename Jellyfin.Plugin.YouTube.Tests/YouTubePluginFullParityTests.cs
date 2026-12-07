@@ -485,4 +485,24 @@ public class YouTubePluginFullParityTests
         var xmlSafe = SyncYouTubeStrmTask.SanitizeXmlText("Hello \uD83E world \u0001!");
         xmlSafe.Should().Be("Hello  world !");
     }
+
+    [Fact]
+    public async Task YouTubePluginController_GetPlaylistVideos_RejectsEmptyId()
+    {
+        var httpFactory = new Moq.Mock<IHttpClientFactory>();
+        var libMgr = new Moq.Mock<MediaBrowser.Controller.Library.ILibraryManager>();
+        var userMgr = new Moq.Mock<MediaBrowser.Controller.Library.IUserManager>();
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<Jellyfin.Plugin.YouTube.Controllers.YouTubePluginController>.Instance;
+        var loggerFactory = Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+
+        var controller = new Jellyfin.Plugin.YouTube.Controllers.YouTubePluginController(
+            httpFactory.Object,
+            libMgr.Object,
+            userMgr.Object,
+            logger,
+            loggerFactory);
+
+        var result = await controller.GetPlaylistVideos("   ", cancellationToken: TestContext.Current.CancellationToken);
+        result.Should().BeOfType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>();
+    }
 }
