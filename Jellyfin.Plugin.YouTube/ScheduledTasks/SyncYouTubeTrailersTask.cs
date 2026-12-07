@@ -105,11 +105,8 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                 var trailerStrm = Path.Combine(movieDir, $"{baseName}-trailer.strm");
                 var trailerNfo = Path.Combine(movieDir, $"{baseName}-trailer.nfo");
 
-                // Check if movie already has any local trailer file
-                if (File.Exists(trailerStrm) ||
-                    Directory.GetFiles(movieDir, "*-trailer.*").Length > 0 ||
-                    Directory.GetFiles(movieDir, "trailer.*").Length > 0 ||
-                    (Directory.Exists(Path.Combine(movieDir, "trailers")) && Directory.GetFiles(Path.Combine(movieDir, "trailers")).Length > 0))
+                // Check if movie already has any local trailer file in a single directory pass
+                if (File.Exists(trailerStrm) || HasLocalTrailerInDir(movieDir))
                 {
                     continue; // Already has local trailer
                 }
@@ -148,11 +145,11 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                     await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
 
                     var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
-<episodedetails>
+<movie>
   <title>{SecurityElement.Escape(movie.Name)} - Trailer</title>
   <plot>{SecurityElement.Escape($"Offizieller Trailer für {movie.Name} ({movie.ProductionYear})")}</plot>
   <uniqueid type=""youtube"">{videoId}</uniqueid>
-</episodedetails>";
+</movie>";
                     await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
                     totalAdded++;
                     logger.LogInformation("Added YouTube trailer for movie '{Name}' ({Year}): videoId={VideoId}", movie.Name, movie.ProductionYear, videoId);
@@ -185,10 +182,7 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                 var trailerStrm = Path.Combine(series.Path, "trailer.strm");
                 var trailerNfo = Path.Combine(series.Path, "trailer.nfo");
 
-                if (File.Exists(trailerStrm) ||
-                    Directory.GetFiles(series.Path, "*-trailer.*").Length > 0 ||
-                    Directory.GetFiles(series.Path, "trailer.*").Length > 0 ||
-                    (Directory.Exists(Path.Combine(series.Path, "trailers")) && Directory.GetFiles(Path.Combine(series.Path, "trailers")).Length > 0))
+                if (File.Exists(trailerStrm) || HasLocalTrailerInDir(series.Path))
                 {
                     continue; // Already has local trailer
                 }
@@ -224,11 +218,11 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                     await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
 
                     var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
-<episodedetails>
+<trailer>
   <title>{SecurityElement.Escape(series.Name)} - Trailer</title>
   <plot>{SecurityElement.Escape($"Offizieller Trailer für {series.Name} ({series.ProductionYear})")}</plot>
   <uniqueid type=""youtube"">{videoId}</uniqueid>
-</episodedetails>";
+</trailer>";
                     await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
                     totalAdded++;
                     logger.LogInformation("Added YouTube trailer for series '{Name}': videoId={VideoId}", series.Name, videoId);
@@ -242,5 +236,28 @@ public class SyncYouTubeTrailersTask : IScheduledTask
 
         logger.LogInformation("YouTube trailer sync finished: {Added} new trailers written", totalAdded);
         return totalAdded;
+    }
+
+    private static bool HasLocalTrailerInDir(string dir)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(dir))
+            {
+                var name = Path.GetFileName(file);
+                if (name.Contains("-trailer.", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("trailer.", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            var trailersSub = Path.Combine(dir, "trailers");
+            return Directory.Exists(trailersSub) && Directory.EnumerateFiles(trailersSub).Any();
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 }

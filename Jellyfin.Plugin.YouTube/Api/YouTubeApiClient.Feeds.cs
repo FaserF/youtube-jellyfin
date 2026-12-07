@@ -530,7 +530,93 @@ public partial class YouTubeApiClient
         if (list.Count == 0)
         {
             var browseId = playlistId.StartsWith("VL", StringComparison.OrdinalIgnoreCase) ? playlistId : "VL" + playlistId;
-            return await GetBrowseFeedAsync(browseId, usernameOrId, maxResults, cancellationToken).ConfigureAwait(false);
+            list = await GetBrowseFeedAsync(browseId, usernameOrId, maxResults, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (maxResults > 20 && list.Count <= 20)
+        {
+            var fullList = await GetPlaylistViaYtDlpAsync(playlistId, maxResults, cancellationToken).ConfigureAwait(false);
+            if (fullList.Count > list.Count)
+            {
+                return fullList;
+            }
+        }
+
+        return list;
+    }
+
+    private async Task<List<YouTubeVideoItem>> GetPlaylistViaYtDlpAsync(
+        string playlistId,
+        int maxResults,
+        CancellationToken cancellationToken)
+    {
+        var list = new List<YouTubeVideoItem>();
+        try
+        {
+            var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+            var ytDlpBin = ResolveYtDlpBinary(config);
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = ytDlpBin,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("--flat-playlist");
+            psi.ArgumentList.Add("--dump-single-json");
+            psi.ArgumentList.Add("--no-warnings");
+            psi.ArgumentList.Add("--playlist-end");
+            psi.ArgumentList.Add(maxResults.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add($"https://www.youtube.com/playlist?list={playlistId}");
+
+            using var proc = System.Diagnostics.Process.Start(psi);
+            if (proc == null)
+            {
+                return list;
+            }
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(15));
+            var stdout = await proc.StandardOutput.ReadToEndAsync(cts.Token).ConfigureAwait(false);
+            await proc.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+            {
+                return list;
+            }
+
+            using var doc = JsonDocument.Parse(stdout);
+            if (doc.RootElement.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in entries.EnumerateArray())
+                {
+                    var vid = entry.TryGetProperty("id", out var idProp) ? idProp.GetString() ?? string.Empty : string.Empty;
+                    if (string.IsNullOrWhiteSpace(vid))
+                    {
+                        continue;
+                    }
+
+                    var title = entry.TryGetProperty("title", out var tProp) ? tProp.GetString() ?? vid : vid;
+                    var dur = entry.TryGetProperty("duration", out var dProp) && dProp.ValueKind == JsonValueKind.Number
+                        ? (long)dProp.GetDouble()
+                        : 0;
+                    var ch = entry.TryGetProperty("channel", out var cProp) ? cProp.GetString() ?? string.Empty : string.Empty;
+                    var chId = entry.TryGetProperty("channel_id", out var cidProp) ? cidProp.GetString() ?? string.Empty : string.Empty;
+                    list.Add(new YouTubeVideoItem
+                    {
+                        VideoId = vid,
+                        Title = title,
+                        DurationSeconds = dur,
+                        ChannelTitle = ch,
+                        ChannelId = chId,
+                        ThumbnailUrl = $"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                    });
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "yt-dlp flat-playlist failed for {PlaylistId}", playlistId);
         }
 
         return list;

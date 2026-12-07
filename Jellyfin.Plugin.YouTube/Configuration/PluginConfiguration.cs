@@ -63,6 +63,13 @@ public class PluginConfiguration : BasePluginConfiguration
         YtSearchSuppressAiWhenYtKeyword = true;
         YtSearchMaxResults = 15;
         YtSearchShowNonLocalResults = true;
+        EnableVirtualMode = false;
+        EnableHomeScreenSections = true;
+        VirtualSearchTimeoutMs = 1500;
+        StorageBackend = "Auto";
+        PostgresConnectionString = string.Empty;
+        SyncLocalActionsToGoogle = true;
+        EnableLinkResolverInGlobalSearch = true;
         OAuthClientId = string.Empty;
         OAuthClientSecret = string.Empty;
         PersistedRefreshToken = string.Empty;
@@ -149,6 +156,13 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool YtSearchSuppressAiWhenYtKeyword { get; set; }
     public int YtSearchMaxResults { get; set; }
     public bool YtSearchShowNonLocalResults { get; set; }
+    public bool EnableVirtualMode { get; set; }
+    public bool EnableHomeScreenSections { get; set; }
+    public int VirtualSearchTimeoutMs { get; set; }
+    public string StorageBackend { get; set; }
+    public string PostgresConnectionString { get; set; }
+    public bool SyncLocalActionsToGoogle { get; set; }
+    public bool EnableLinkResolverInGlobalSearch { get; set; }
     public string OAuthClientId { get; set; }
     public string OAuthClientSecret { get; set; }
     public string PersistedRefreshToken { get; set; }

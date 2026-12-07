@@ -1,7 +1,9 @@
 using Jellyfin.Plugin.YouTube.Api;
 using Jellyfin.Plugin.YouTube.Configuration;
+using Jellyfin.Plugin.YouTube.Data;
 using Jellyfin.Plugin.YouTube.Models;
 using Jellyfin.Plugin.YouTube.Providers;
+using Jellyfin.Plugin.YouTube.Services;
 using MediaBrowser.Controller.Channels;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
@@ -19,20 +21,26 @@ namespace Jellyfin.Plugin.YouTube.Channels;
 /// Supports per-Jellyfin-user linked YouTube accounts with optional public fallback for unlinked users.
 /// and public/anonymous mode for unlinked users.
 /// </summary>
-public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
+public class YouTubeChannel : IChannel, ISupportsLatestMedia, IRequiresMediaInfoCallback, IHasCacheKey
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IYouTubeUserDataStore _userDataStore;
+    private readonly YouTubeRecommendationService _recommendations;
     private readonly ILogger<YouTubeChannel> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly IUserManager? _userManager;
 
     public YouTubeChannel(
         IHttpClientFactory httpClientFactory,
+        IYouTubeUserDataStore userDataStore,
+        YouTubeRecommendationService recommendations,
         ILogger<YouTubeChannel> logger,
         ILoggerFactory loggerFactory,
         IUserManager? userManager = null)
     {
         _httpClientFactory = httpClientFactory;
+        _userDataStore = userDataStore;
+        _recommendations = recommendations;
         _logger = logger;
         _loggerFactory = loggerFactory;
         _userManager = userManager;
@@ -92,44 +100,35 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
         }
 
         var rawUserId = query.UserId.Equals(Guid.Empty) ? null : query.UserId.ToString("N");
+        var localUserId = rawUserId ?? "default";
         var account = ResolveAccountForUser(config, rawUserId);
         var isAuthenticated = account != null && !string.IsNullOrWhiteSpace(account.RefreshToken);
         var effectiveUserKey = isAuthenticated ? (account!.JellyfinUser ?? rawUserId) : null;
 
-        // Root Navigation (SmartTube Sidebar Parity & Anti-Clutter Filtering)
+        // Root Navigation (Self-Hosted First + Google OAuth Parity)
         if (string.IsNullOrWhiteSpace(query.FolderId))
         {
-            if (isAuthenticated)
+            var tabs = new (bool Enabled, string Id, string Title, string Overview)[]
             {
-                var tabs = new (bool Enabled, string Id, string Title, string Overview)[]
-                {
-                    (config.EnableSubscriptionsFeedTab, "cat_subscriptions", "📺 Subscriptions (Feed)", "Latest uploads from your subscribed YouTube channels"),
-                    (config.EnableSubscribedChannelsTab, "cat_channels", "👤 Subscribed Channels (A–Z)", "Browse all your subscribed channels and their uploads"),
-                    (config.EnableHistoryTab, "cat_continue", "▶️ History & Resume", "Resume partially watched videos and browse your YouTube history"),
-                    (config.EnableLikedVideosTab, "cat_liked", "👍 Liked Videos", "Videos you have liked on YouTube"),
-                    (config.EnableWatchLaterTab, "cat_watch_later", "⏱️ Watch Later", "Videos saved to your Watch Later playlist"),
-                    (config.EnablePlaylistsTab, "cat_playlists", "📁 Playlists", "Your personal and saved YouTube playlists"),
-                    (config.EnableRecommendationsTab, "cat_home", "🏠 Home & Recommendations", $"Personal YouTube recommendations for {account!.AccountName}"),
-                    (config.EnableTrendingTab, "cat_trending", "🔥 Trending", "Currently trending videos in your region"),
-                    (config.EnableTrailersCategoryTab, "cat_trailers", "🎬 Movie & TV Trailers", "Current theatrical & streaming trailers in high definition"),
-                    (config.EnableYouTubeMusic && config.EnableMusicCategoryTab, "cat_ytmusic", "🎵 YouTube Music (Audio Streaming)", "Personal Supermix, Liked Songs & Music Charts in HQ Audio"),
-                    (config.EnableGamingTab, "cat_gaming", "🎮 Gaming", "Top gaming streams and videos"),
-                    (config.EnableMusicCategoryTab, "cat_music", "🎵 Music", "Music videos and charts"),
-                    (config.EnableLiveTab, "cat_live", "🔴 Live Streams", "Currently active live broadcasts")
-                };
+                (config.EnableRecommendationsTab, "cat_home", "🏠 Home & Empfehlungen", "Personalisierte Empfehlungen aus deinen Abos & Verlauf"),
+                (config.EnableSubscriptionsFeedTab, "cat_subscriptions", "📺 Abos (Feed)", "Neueste Videos deiner abonnierten Kanäle"),
+                (config.EnableSubscribedChannelsTab, "cat_channels", "👤 Abonnierte Kanäle (A–Z)", "Alle deine abonnierten YouTube-Kanäle"),
+                (config.EnableHistoryTab, "cat_continue", "🕒 Verlauf & Weitersehen", "Zuletzt gesehene Videos fortsetzen"),
+                (config.EnableWatchLaterTab, "cat_watch_later", "⏱️ Später ansehen", "Deine Watch-Later-Liste"),
+                (config.EnableLikedVideosTab, "cat_liked", "👍 Liked Videos", "Videos, die dir gefallen"),
+                (config.EnablePlaylistsTab, "cat_playlists", "📁 Playlists", "Deine lokalen & gespeicherten Playlists"),
+                (config.EnableTrendingTab, "cat_trending", "🔥 Trends", "Aktuelle Trends auf YouTube"),
+                (config.EnableTrailersCategoryTab, "cat_trailers", "🎬 Kino- & Serien-Trailer", "Aktuelle Trailer in HD"),
+                (config.EnableYouTubeMusic && config.EnableMusicCategoryTab, "cat_ytmusic", "🎵 YouTube Music", "Supermix, Liked Songs & Charts"),
+                (config.EnableGamingTab, "cat_gaming", "🎮 Gaming", "Beliebte Gaming-Videos"),
+                (config.EnableLiveTab, "cat_live", "🔴 Live", "Aktive Livestreams")
+            };
 
-                foreach (var (en, id, title, desc) in tabs)
+            foreach (var (en, id, title, desc) in tabs)
+            {
+                if (en)
                 {
-                    if (en)
-                    {
-                        items.Add(new ChannelItemInfo
-                        {
-                            Id = id,
-                            Name = title,
-                            Overview = desc,
-                            Type = ChannelItemType.Folder
-                        });
-                    }
+                    items.Add(new ChannelItemInfo { Id = id, Name = title, Overview = desc, Type = ChannelItemType.Folder });
                 }
 
                 if (config.EnablePublicLibrary && config.PublicLibraryForAllUsers)
@@ -137,7 +136,8 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
                     AddPublicLibraryTabs(items, config);
                 }
             }
-            else
+
+            if (!isAuthenticated)
             {
                 var publicCategories = new List<(string Id, string Title, string Overview)>();
 
@@ -165,7 +165,7 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
                 if (config.EnableLiveTab)
                     publicCategories.Add(("cat_live", "🔴 Live Streams (Public)", "Public live broadcasts"));
 
-                publicCategories.Add(("cat_login_info", "🔑 Link YouTube Account", "Open Jellyfin Dashboard -> Plugins -> YouTube to link your personal YouTube account via TV code"));
+                publicCategories.Add(("cat_login_info", "🔑 Link YouTube Account (Optional)", "Self-Hosted mode works without login; link Google OAuth optionally for personal playlists/subscriptions"));
 
                 foreach (var (id, title, desc) in publicCategories)
                 {
@@ -211,12 +211,17 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
             return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
         }
 
-        // Subscribed Channels Folder (A-Z)
+        // Subscribed Channels Folder (A-Z) — Self-Hosted + OAuth
         if (query.FolderId == "cat_channels")
         {
-            var maxChannels = config.MaxSubscribedChannels > 0 ? config.MaxSubscribedChannels : 0;
-            var channels = await client.GetSubscribedChannelsAsync(effectiveUserKey, maxChannels, cancellationToken).ConfigureAwait(false);
-            channels = ScheduledTasks.SyncYouTubeStrmTask.PrioritizeChannels(channels, config.PriorityChannels, maxChannels);
+            var localSubs = await _userDataStore.GetSubscriptionsAsync(localUserId, cancellationToken).ConfigureAwait(false);
+            var channels = localSubs.Select(s => new YouTubeChannelItem { ChannelId = s.ChannelId, Title = s.Title, ThumbnailUrl = s.ThumbnailUrl }).ToList();
+            if (channels.Count == 0 && isAuthenticated)
+            {
+                var maxChannels = config.MaxSubscribedChannels > 0 ? config.MaxSubscribedChannels : 0;
+                channels = await client.GetSubscribedChannelsAsync(effectiveUserKey, maxChannels, cancellationToken).ConfigureAwait(false);
+                channels = ScheduledTasks.SyncYouTubeStrmTask.PrioritizeChannels(channels, config.PriorityChannels, maxChannels);
+            }
             foreach (var ch in channels)
             {
                 var folder = new ChannelItemInfo
@@ -258,10 +263,15 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
             return new ChannelItemResult { Items = mapped, TotalRecordCount = mapped.Count };
         }
 
-        // User Playlists Folder
+        // User Playlists Folder — Self-Hosted + OAuth
         if (query.FolderId == "cat_playlists")
         {
-            var playlists = await client.GetUserPlaylistsAsync(effectiveUserKey, 50, cancellationToken).ConfigureAwait(false);
+            var localPls = await _userDataStore.GetPlaylistsAsync(localUserId, cancellationToken).ConfigureAwait(false);
+            var playlists = localPls.Select(p => new YouTubePlaylistItem { PlaylistId = p.PlaylistId, Title = p.Title, Description = p.Description, ThumbnailUrl = p.ThumbnailUrl, ItemCount = p.ItemCount }).ToList();
+            if (playlists.Count == 0 && isAuthenticated)
+            {
+                playlists = await client.GetUserPlaylistsAsync(effectiveUserKey, 50, cancellationToken).ConfigureAwait(false);
+            }
             foreach (var pl in playlists)
             {
                 var folder = new ChannelItemInfo
@@ -283,7 +293,9 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
         if (query.FolderId.StartsWith("pl_", StringComparison.Ordinal))
         {
             var playlistId = query.FolderId["pl_".Length..];
-            var videos = await client.GetPlaylistVideosAsync(playlistId, effectiveUserKey, 40, cancellationToken).ConfigureAwait(false);
+            var videos = playlistId.StartsWith("LOCAL_", StringComparison.OrdinalIgnoreCase) || string.Equals(playlistId, "WL", StringComparison.OrdinalIgnoreCase)
+                ? await _userDataStore.GetPlaylistItemsAsync(localUserId, playlistId, cancellationToken).ConfigureAwait(false)
+                : await client.GetPlaylistVideosAsync(playlistId, effectiveUserKey, 40, cancellationToken).ConfigureAwait(false);
             var mapped = await EnrichAndMapVideosAsync(client, videos, cancellationToken).ConfigureAwait(false);
             return new ChannelItemResult { Items = mapped, TotalRecordCount = mapped.Count };
         }
@@ -353,6 +365,68 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
             var chItems = await EnrichAndMapVideosAsync(client, chVideos, cancellationToken).ConfigureAwait(false);
             chItems = ApplySortAndPaging(chItems, query);
             return new ChannelItemResult { Items = chItems, TotalRecordCount = chItems.Count };
+        }
+
+        // Self-Hosted Local Feeds first (zero-login ready), with OAuth fallback
+        if (query.FolderId == "cat_home")
+        {
+            var homeVideos = await _recommendations.GetTasteHomeFeedAsync(localUserId, 30, cancellationToken).ConfigureAwait(false);
+            var mappedHome = await EnrichAndMapVideosAsync(client, homeVideos, cancellationToken).ConfigureAwait(false);
+            return new ChannelItemResult { Items = mappedHome, TotalRecordCount = mappedHome.Count };
+        }
+
+        if (query.FolderId == "cat_subscriptions")
+        {
+            var subVideos = await _recommendations.GetSubscriptionsFeedAsync(localUserId, 30, cancellationToken).ConfigureAwait(false);
+            if (subVideos.Count == 0 && isAuthenticated)
+            {
+                subVideos = await client.GetBrowseFeedAsync("FEsubscriptions", effectiveUserKey, 30, cancellationToken).ConfigureAwait(false);
+            }
+            var mappedSubs = await EnrichAndMapVideosAsync(client, subVideos, cancellationToken).ConfigureAwait(false);
+            return new ChannelItemResult { Items = mappedSubs, TotalRecordCount = mappedSubs.Count };
+        }
+
+        if (query.FolderId == "cat_watch_later")
+        {
+            var wlVideos = await _userDataStore.GetPlaylistItemsAsync(localUserId, "WL", cancellationToken).ConfigureAwait(false);
+            if (wlVideos.Count == 0 && isAuthenticated)
+            {
+                wlVideos = await client.GetBrowseFeedAsync("VLWL", effectiveUserKey, 30, cancellationToken).ConfigureAwait(false);
+            }
+            var mappedWl = await EnrichAndMapVideosAsync(client, wlVideos, cancellationToken).ConfigureAwait(false);
+            return new ChannelItemResult { Items = mappedWl, TotalRecordCount = mappedWl.Count };
+        }
+
+        if (query.FolderId == "cat_liked")
+        {
+            var likedVideos = await _userDataStore.GetLikedVideosAsync(localUserId, 50, cancellationToken).ConfigureAwait(false);
+            if (likedVideos.Count == 0 && isAuthenticated)
+            {
+                likedVideos = await client.GetBrowseFeedAsync("VLLV", effectiveUserKey, 30, cancellationToken).ConfigureAwait(false);
+            }
+            var mappedLiked = await EnrichAndMapVideosAsync(client, likedVideos, cancellationToken).ConfigureAwait(false);
+            return new ChannelItemResult { Items = mappedLiked, TotalRecordCount = mappedLiked.Count };
+        }
+
+        if (query.FolderId == "cat_continue")
+        {
+            var hist = await _userDataStore.GetHistoryAsync(localUserId, 40, cancellationToken).ConfigureAwait(false);
+            var histVideos = hist.Select(h => new YouTubeVideoItem
+            {
+                VideoId = h.VideoId,
+                Title = h.Title,
+                ChannelId = h.ChannelId,
+                ChannelTitle = h.ChannelTitle,
+                ThumbnailUrl = h.ThumbnailUrl,
+                DurationSeconds = h.DurationSeconds,
+                ResumePercent = h.DurationSeconds > 0 ? (int)Math.Clamp(h.PositionSeconds * 100 / h.DurationSeconds, 0, 100) : 0
+            }).ToList();
+            if (histVideos.Count == 0 && isAuthenticated)
+            {
+                histVideos = await client.GetBrowseFeedAsync("FEhistory", effectiveUserKey, 30, cancellationToken).ConfigureAwait(false);
+            }
+            var mappedHist = await EnrichAndMapVideosAsync(client, histVideos, cancellationToken).ConfigureAwait(false);
+            return new ChannelItemResult { Items = mappedHist, TotalRecordCount = mappedHist.Count };
         }
 
         // Standard Category Feeds
@@ -679,6 +753,22 @@ public class YouTubeChannel : IChannel, IRequiresMediaInfoCallback, IHasCacheKey
         };
 
         return new[] { source };
+    }
+
+    public async Task<IEnumerable<ChannelItemInfo>> GetLatestMedia(ChannelLatestMediaSearch request, CancellationToken cancellationToken)
+    {
+        if (!Config.EnableStreamingChannel)
+        {
+            return Array.Empty<ChannelItemInfo>();
+        }
+
+        using var client = CreateClient();
+        var userId = string.IsNullOrWhiteSpace(request.UserId) ? null : request.UserId;
+        var account = Config.GetAccountForUser(userId);
+        var effectiveKey = account != null && !string.IsNullOrWhiteSpace(account.RefreshToken) ? (account.JellyfinUser ?? userId) : null;
+        var browseId = effectiveKey != null ? "FEsubscriptions" : "FEtrending";
+        var videos = await client.GetBrowseFeedAsync(browseId, effectiveKey, 20, cancellationToken).ConfigureAwait(false);
+        return await EnrichAndMapVideosAsync(client, videos, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<DynamicImageResponse> GetChannelImage(ImageType type, CancellationToken cancellationToken)

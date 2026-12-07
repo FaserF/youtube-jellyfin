@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text;
@@ -6,7 +7,11 @@ using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Helpers;
 using Jellyfin.Plugin.YouTube.Models;
 using Jellyfin.Plugin.YouTube.Providers;
+using Jellyfin.Plugin.YouTube.Services;
+using Jellyfin.Plugin.YouTube.Virtual;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,19 +29,22 @@ public class YouTubePluginController : ControllerBase
     private readonly IUserManager _userManager;
     private readonly ILogger<YouTubePluginController> _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly YouTubeVirtualStore? _virtualStore;
 
     public YouTubePluginController(
         IHttpClientFactory httpClientFactory,
         ILibraryManager libraryManager,
         IUserManager userManager,
         ILogger<YouTubePluginController> logger,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        YouTubeVirtualStore? virtualStore = null)
     {
         _httpClientFactory = httpClientFactory;
         _libraryManager = libraryManager;
         _userManager = userManager;
         _logger = logger;
         _loggerFactory = loggerFactory;
+        _virtualStore = virtualStore;
     }
 
     private static PluginConfiguration Config => Plugin.Instance?.Configuration ?? new PluginConfiguration();
@@ -327,6 +335,23 @@ public class YouTubePluginController : ControllerBase
         var hasHls = !string.IsNullOrWhiteSpace(info.HlsManifestUrl);
         var hasDirect = !string.IsNullOrWhiteSpace(info.DirectStreamUrl);
 
+        if (isTrailer)
+        {
+            if (HttpMethods.IsHead(Request.Method))
+            {
+                Response.ContentType = "video/x-matroska";
+                return Ok();
+            }
+
+            var normalizedTrailer = await TrailerAudioNormalizer
+                .EnsureNormalizedTrailerAsync(cleanId, info, _logger, cancellationToken)
+                .ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(normalizedTrailer) && System.IO.File.Exists(normalizedTrailer))
+            {
+                return PhysicalFile(normalizedTrailer, "video/x-matroska", enableRangeProcessing: true);
+            }
+        }
+
         if (HttpMethods.IsHead(Request.Method))
         {
             Response.ContentType = (preferPlay && hasDirect) || !hasHls
@@ -528,9 +553,11 @@ public class YouTubePluginController : ControllerBase
 
         try
         {
-            if (subUrl.Contains("/api/timedtext", StringComparison.OrdinalIgnoreCase) && !subUrl.Contains("fmt=vtt", StringComparison.OrdinalIgnoreCase))
+            if (subUrl.Contains("/api/timedtext", StringComparison.OrdinalIgnoreCase))
             {
-                subUrl += (subUrl.Contains('?') ? "&" : "?") + "fmt=vtt";
+                subUrl = subUrl.Contains("fmt=", StringComparison.OrdinalIgnoreCase)
+                    ? System.Text.RegularExpressions.Regex.Replace(subUrl, @"([?&])fmt=[^&]+", "$1fmt=vtt", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    : subUrl + (subUrl.Contains('?') ? "&" : "?") + "fmt=vtt";
             }
 
             var rawSub = await client.HttpClient.GetStringAsync(subUrl, cancellationToken).ConfigureAwait(false);
@@ -1037,6 +1064,67 @@ public class YouTubePluginController : ControllerBase
 
         var streamUrl = $"/api/youtubePlugin/stream/{videoId}/master.m3u8?isTrailer=true";
         return Ok(new { success = true, itemId, videoId, streamUrl });
+    }
+
+    private static readonly ConcurrentDictionary<string, (DateTime CachedAt, List<YouTubeVideoItem> Items)> _playlistCache = new(StringComparer.OrdinalIgnoreCase);
+
+    [HttpGet("playlist/{playlistId}")]
+    [AllowAnonymous]
+    public async Task<ActionResult> GetPlaylistVideos(
+        [FromRoute] string playlistId,
+        [FromQuery] string? userId = null,
+        [FromQuery] int maxResults = 100,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(playlistId))
+        {
+            return BadRequest(new { error = "Missing playlistId" });
+        }
+
+        var clampedMax = Math.Clamp(maxResults, 1, 200);
+        var cacheKey = $"{playlistId}:{clampedMax}";
+        if (_playlistCache.TryGetValue(cacheKey, out var cached) &&
+            (DateTime.UtcNow - cached.CachedAt) < TimeSpan.FromMinutes(30))
+        {
+            return Ok(new { playlistId, items = cached.Items, cached = true });
+        }
+
+        using var client = CreateClient();
+        var items = await client.GetPlaylistVideosAsync(playlistId, userId, clampedMax, cancellationToken).ConfigureAwait(false);
+        if (items.Count > 0)
+        {
+            _playlistCache[cacheKey] = (DateTime.UtcNow, items);
+        }
+
+        return Ok(new { playlistId, items, cached = false });
+    }
+
+    [HttpGet("sections/{sectionId}")]
+    [AllowAnonymous]
+    public async Task<ActionResult> GetHomeSectionItems(
+        [FromRoute] string sectionId,
+        [FromQuery] string? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (_virtualStore == null)
+        {
+            return Ok(new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>()));
+        }
+
+        using var client = CreateClient();
+        var effectiveUser = !string.IsNullOrWhiteSpace(userId) ? userId : (string.IsNullOrWhiteSpace(Config.PrimaryJellyfinUser) ? null : Config.PrimaryJellyfinUser);
+        var isMusic = string.Equals(sectionId, "ytmusic", StringComparison.OrdinalIgnoreCase);
+        var browseId = sectionId switch
+        {
+            "subscriptions" => "FEsubscriptions",
+            "ytmusic" => "FEmusic",
+            _ => "FEwhat_to_watch"
+        };
+
+        var videos = await client.GetBrowseFeedAsync(browseId, effectiveUser, 20, cancellationToken).ConfigureAwait(false);
+        var kind = isMusic ? YouTubeVirtualKind.Audio : YouTubeVirtualKind.Video;
+        var dtos = videos.Select(v => YouTubeVirtualStore.ToBaseItemDto(_virtualStore.Register(v, kind))).ToArray();
+        return Ok(new QueryResult<BaseItemDto>(dtos));
     }
 
     private string CleanVideoId(string raw)

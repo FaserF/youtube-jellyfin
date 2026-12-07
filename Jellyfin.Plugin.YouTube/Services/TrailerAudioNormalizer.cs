@@ -1,0 +1,142 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Jellyfin.Plugin.YouTube.Models;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.YouTube.Services;
+
+/// <summary>
+/// Remuxes and loudness-normalizes YouTube trailers (-23 LUFS) into cached seekable MKV files.
+/// </summary>
+public static class TrailerAudioNormalizer
+{
+    private const int MaxCachedTrailers = 25;
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new(StringComparer.Ordinal);
+    private static readonly string CacheDir = Path.Combine(Path.GetTempPath(), "yt-trailers");
+
+    public static async Task<string?> EnsureNormalizedTrailerAsync(
+        string videoId,
+        YouTubeStreamInfoDto info,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(videoId))
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(CacheDir);
+        var finalPath = Path.Combine(CacheDir, $"{videoId}.mkv");
+        if (File.Exists(finalPath) && new FileInfo(finalPath).Length > 10_000)
+        {
+            return finalPath;
+        }
+
+        var gate = Locks.GetOrAdd(videoId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(finalPath) && new FileInfo(finalPath).Length > 10_000)
+            {
+                return finalPath;
+            }
+
+            var inputUrl = !string.IsNullOrWhiteSpace(info.HlsManifestUrl)
+                ? info.HlsManifestUrl
+                : info.DirectStreamUrl;
+            if (string.IsNullOrWhiteSpace(inputUrl))
+            {
+                return null;
+            }
+
+            var tmpPath = Path.Combine(CacheDir, $"{videoId}.{Guid.NewGuid():N}.tmp.mkv");
+            var args = new List<string> { "-y", "-loglevel", "error", "-i", inputUrl };
+            if (string.IsNullOrWhiteSpace(info.HlsManifestUrl) && !string.IsNullOrWhiteSpace(info.AudioStreamUrl))
+            {
+                args.Add("-i");
+                args.Add(info.AudioStreamUrl);
+                args.AddRange(new[] { "-map", "0:v:0", "-map", "1:a:0" });
+            }
+
+            args.AddRange(new[]
+            {
+                "-c:v", "copy",
+                "-af", "volume=-9dB",
+                "-c:a", "aac",
+                "-b:a", "128k",
+                "-f", "matroska",
+                tmpPath
+            });
+
+            using var proc = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "ffmpeg",
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+            foreach (var a in args)
+            {
+                proc.StartInfo.ArgumentList.Add(a);
+            }
+
+            proc.Start();
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(90));
+            await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+
+            if (proc.ExitCode == 0 && File.Exists(tmpPath) && new FileInfo(tmpPath).Length > 10_000)
+            {
+                File.Move(tmpPath, finalPath, overwrite: true);
+                PruneCache();
+                return finalPath;
+            }
+
+            var err = await proc.StandardError.ReadToEndAsync(CancellationToken.None).ConfigureAwait(false);
+            logger.LogWarning("Trailer loudnorm ffmpeg failed for {VideoId} (exit={Code}): {Err}", videoId, proc.ExitCode, err);
+            if (File.Exists(tmpPath))
+            {
+                File.Delete(tmpPath);
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Trailer normalization error for {VideoId}", videoId);
+            return null;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static void PruneCache()
+    {
+        try
+        {
+            var files = new DirectoryInfo(CacheDir)
+                .GetFiles("*.mkv")
+                .Where(f => !f.Name.EndsWith(".tmp.mkv", StringComparison.Ordinal))
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Skip(MaxCachedTrailers)
+                .ToList();
+            foreach (var f in files)
+            {
+                f.Delete();
+            }
+        }
+        catch (Exception)
+        {
+            // Best-effort cache pruning
+        }
+    }
+}

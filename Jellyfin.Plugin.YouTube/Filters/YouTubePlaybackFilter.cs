@@ -264,7 +264,15 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                     }
                 }
 
-                pbResp.MediaSources = ytSources;
+                var hasExternalPluginSources = pbResp.MediaSources.Any(m =>
+                    !ytSources.Contains(m) &&
+                    m.Path != null &&
+                    (m.Path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                     m.Path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)));
+                if (!hasExternalPluginSources)
+                {
+                    pbResp.MediaSources = ytSources;
+                }
             }
         }
 

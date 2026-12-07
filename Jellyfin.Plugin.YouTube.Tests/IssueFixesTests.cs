@@ -247,13 +247,28 @@ public class IssueFixesTests
         versions.Should().OnlyContain(v => v.GetProperty("targetAbi").GetString() == "12.0.0.0");
     }
 
+    private static Jellyfin.Plugin.YouTube.Channels.YouTubeChannel CreateChannel()
+    {
+        var httpFactory = new Mock<IHttpClientFactory>().Object;
+        var store = new Mock<Jellyfin.Plugin.YouTube.Data.IYouTubeUserDataStore>().Object;
+        var loggerFactory = new Mock<ILoggerFactory>().Object;
+        var rec = new Jellyfin.Plugin.YouTube.Services.YouTubeRecommendationService(
+            store,
+            httpFactory,
+            loggerFactory,
+            new Mock<ILogger<Jellyfin.Plugin.YouTube.Services.YouTubeRecommendationService>>().Object);
+        return new Jellyfin.Plugin.YouTube.Channels.YouTubeChannel(
+            httpFactory,
+            store,
+            rec,
+            new Mock<ILogger<Jellyfin.Plugin.YouTube.Channels.YouTubeChannel>>().Object,
+            loggerFactory);
+    }
+
     [Fact]
     public async Task GetChannelItemMediaInfo_ShouldReturnEmpty_ForNonVideoIds()
     {
-        var channel = new Jellyfin.Plugin.YouTube.Channels.YouTubeChannel(
-            new Mock<IHttpClientFactory>().Object,
-            new Mock<ILogger<Jellyfin.Plugin.YouTube.Channels.YouTubeChannel>>().Object,
-            new Mock<ILoggerFactory>().Object);
+        var channel = CreateChannel();
 
         var info = await channel.GetChannelItemMediaInfo("login_code_display", TestContext.Current.CancellationToken);
         info.Should().BeEmpty();
@@ -322,10 +337,7 @@ public class IssueFixesTests
     [Fact]
     public void UiAndChannelMetadata_ShouldNotContainSmartTubeBranding()
     {
-        var channel = new Jellyfin.Plugin.YouTube.Channels.YouTubeChannel(
-            new Mock<IHttpClientFactory>().Object,
-            new Mock<ILogger<Jellyfin.Plugin.YouTube.Channels.YouTubeChannel>>().Object,
-            new Mock<ILoggerFactory>().Object);
+        var channel = CreateChannel();
 
         channel.Description.Should().NotContainEquivalentOf("SmartTube");
 

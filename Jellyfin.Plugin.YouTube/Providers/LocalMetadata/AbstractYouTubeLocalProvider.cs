@@ -21,14 +21,26 @@ public abstract class AbstractYouTubeLocalProvider<TItem> : ILocalMetadataProvid
     public virtual string Name => "YouTube (Local .info.json)";
     public virtual int Order => 1;
 
-    public bool HasChanged(BaseItem item, IDirectoryService directoryService)
+    private static bool IsYouTubePath(string? path)
     {
-        if (string.IsNullOrWhiteSpace(item.Path))
+        if (string.IsNullOrWhiteSpace(path))
         {
             return false;
         }
 
-        var infoJson = YTDLInfoJsonHelper.FindInfoJsonPath(item.Path);
+        return path.Contains("youtube", StringComparison.OrdinalIgnoreCase) ||
+               path.Contains("[YouTube", StringComparison.OrdinalIgnoreCase) ||
+               path.Contains("-trailer.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool HasChanged(BaseItem item, IDirectoryService directoryService)
+    {
+        if (!IsYouTubePath(item.Path))
+        {
+            return false;
+        }
+
+        var infoJson = YTDLInfoJsonHelper.FindInfoJsonPath(item.Path!);
         if (infoJson != null && File.Exists(infoJson))
         {
             var jsonWriteTime = File.GetLastWriteTimeUtc(infoJson);
@@ -47,12 +59,12 @@ public abstract class AbstractYouTubeLocalProvider<TItem> : ILocalMetadataProvid
             return Task.FromResult(result);
         }
 
-        if (string.IsNullOrWhiteSpace(info.Path))
+        if (!IsYouTubePath(info.Path))
         {
             return Task.FromResult(result);
         }
 
-        var jsonPath = YTDLInfoJsonHelper.FindInfoJsonPath(info.Path);
+        var jsonPath = YTDLInfoJsonHelper.FindInfoJsonPath(info.Path!);
         if (string.IsNullOrWhiteSpace(jsonPath) || !File.Exists(jsonPath))
         {
             return Task.FromResult(result);
