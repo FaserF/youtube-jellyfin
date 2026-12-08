@@ -131,7 +131,9 @@ public class YouTubeMusicChannel : IChannel, IRequiresMediaInfoCallback, IHasCac
                     ("ytm_charts", "🔥 Top Music Charts (DE & Global)", "Trending music charts and top hits"),
                     ("ytm_new", "✨ New Releases & Discover", "Fresh music releases and trending singles"),
                     ("ytm_chill", "☕ Chill, Lo-Fi & Focus", "Relaxing background music and study beats"),
-                    ("ytm_workout", "⚡ Workout & Energy", "High-energy electronic, rock & pop tracks")
+                    ("ytm_workout", "⚡ Workout & Energy", "High-energy electronic, rock & pop tracks"),
+                    ("ytm_moods", "🎭 Moods & Genres (Revera)", "Browse Party, Focus, Romance, Sleep, Gaming & Commute mixes"),
+                    ("ytm_radio", "📻 Quick Picks & Radio Mix", "Revera-style continuous music radio & related tracks")
                 };
 
                 foreach (var (id, title, desc) in personalCategories)
@@ -153,6 +155,8 @@ public class YouTubeMusicChannel : IChannel, IRequiresMediaInfoCallback, IHasCac
                     ("ytm_new", "✨ New Releases & Hits (Public)", "Popular new music releases"),
                     ("ytm_chill", "☕ Chill, Lo-Fi & Focus (Public)", "Relaxing background music and study beats"),
                     ("ytm_workout", "⚡ Workout & Energy (Public)", "High-energy electronic, rock & pop tracks"),
+                    ("ytm_moods", "🎭 Moods & Genres (Revera)", "Browse Party, Focus, Romance, Sleep, Gaming & Commute mixes"),
+                    ("ytm_radio", "📻 Quick Picks & Radio Mix", "Revera-style continuous music radio & related tracks"),
                     ("ytm_login_info", "🔑 Link Personal YouTube Music Account", "Link your personal YouTube / YouTube Music account via TV Device Code")
                 };
 
@@ -172,6 +176,50 @@ public class YouTubeMusicChannel : IChannel, IRequiresMediaInfoCallback, IHasCac
         }
 
         using var client = CreateClient();
+
+        if (query.FolderId == "ytm_moods")
+        {
+            var moods = new (string Id, string Title, string Overview)[]
+            {
+                ("ytm_mood_party", "🎉 Party & Dance", "Upbeat party, club & dance hits"),
+                ("ytm_mood_focus", "🧠 Deep Focus & Study", "Instrumental, ambient & focus music"),
+                ("ytm_mood_romance", "❤️ Romance & Acoustic", "Acoustic love songs & ballads"),
+                ("ytm_mood_sleep", "🌙 Sleep & Ambient", "Calm ambient soundscapes for sleep"),
+                ("ytm_mood_gaming", "🎮 Gaming & Phonk", "High-tempo synthwave, phonk & gaming beats"),
+                ("ytm_mood_commute", "🚗 Commute & Feel Good", "Feel-good pop & driving playlists")
+            };
+
+            foreach (var (id, title, desc) in moods)
+            {
+                items.Add(new ChannelItemInfo
+                {
+                    Id = id,
+                    Name = title,
+                    Overview = desc,
+                    Type = ChannelItemType.Folder
+                });
+            }
+
+            return new ChannelItemResult { Items = items, TotalRecordCount = items.Count };
+        }
+
+        if (query.FolderId.StartsWith("ytm_mood_", StringComparison.Ordinal))
+        {
+            var moodKey = query.FolderId["ytm_mood_".Length..];
+            var moodQuery = moodKey switch
+            {
+                "party" => "Party Dance Club Hits Music Mix",
+                "focus" => "Deep Focus Study Instrumental Music",
+                "romance" => "Romantic Acoustic Love Songs",
+                "sleep" => "Sleep Ambient Calm Music",
+                "gaming" => "Gaming Phonk Synthwave Music Mix",
+                "commute" => "Feel Good Pop Driving Hits",
+                _ => $"{moodKey} Music Mix"
+            };
+            var moodTracks = await client.SearchVideosAsync(moodQuery, effectiveUserKey, limit, cancellationToken).ConfigureAwait(false);
+            var mappedMood = MapMusicTracks(moodTracks);
+            return new ChannelItemResult { Items = mappedMood, TotalRecordCount = mappedMood.Count };
+        }
 
         if (query.FolderId == "ytm_login_info")
         {
@@ -246,6 +294,14 @@ public class YouTubeMusicChannel : IChannel, IRequiresMediaInfoCallback, IHasCac
                 }
 
                 musicTracks = musicTracks.Where(IsLikelyMusicItem).ToList();
+                break;
+            case "ytm_radio":
+                musicTracks = await client.GetBrowseFeedAsync("FEmusic_home", effectiveUserKey, limit, cancellationToken).ConfigureAwait(false);
+                if (musicTracks.Count == 0)
+                {
+                    musicTracks = await client.SearchVideosAsync("YouTube Music Quick Picks Radio Mix", effectiveUserKey, limit, cancellationToken).ConfigureAwait(false);
+                }
+
                 break;
             case "ytm_charts":
                 musicTracks = await client.GetBrowseFeedAsync("FEmusic", effectiveUserKey, limit, cancellationToken).ConfigureAwait(false);
