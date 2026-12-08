@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Lyrics;
 using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Lyrics;
+using MediaBrowser.Model.Providers;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.YouTube.Providers;
@@ -17,6 +19,7 @@ public class YouTubeLyricProvider : ILyricProvider, IHasOrder
         @"\s*[\(\[](?:official\s*(?:music\s*)?video|official\s*audio|lyric\s*video|lyrics|visualizer|hd|4k|hq|explicit|remastered(?:\s*\d{4})?|youtube[^\]]*)[\)\]]",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Format, string Content)> LyricsCache = new(StringComparer.Ordinal);
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<YouTubeLyricProvider> _logger;
 
@@ -35,6 +38,57 @@ public class YouTubeLyricProvider : ILyricProvider, IHasOrder
     public int Order => 1;
 
     /// <inheritdoc />
+    public async Task<IEnumerable<RemoteLyricInfo>> SearchAsync(LyricSearchRequest request, CancellationToken cancellationToken)
+    {
+        var lyric = await GetLyrics(request, cancellationToken).ConfigureAwait(false);
+        if (lyric == null)
+        {
+            return Array.Empty<RemoteLyricInfo>();
+        }
+
+        var id = $"{request.SongName}|{request.ArtistNames?.FirstOrDefault()}|{request.Duration}";
+        using var ms = new MemoryStream();
+        lyric.Stream.CopyTo(ms);
+        var content = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+        LyricsCache[id] = (lyric.Format, content);
+        return new[]
+        {
+            new RemoteLyricInfo
+            {
+                Id = id,
+                ProviderName = Name,
+                Metadata = new LyricMetadata
+                {
+                    IsSynced = string.Equals(lyric.Format, "lrc", StringComparison.OrdinalIgnoreCase)
+                },
+                Lyrics = new LyricResponse
+                {
+                    Format = lyric.Format,
+                    Stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content))
+                }
+            }
+        };
+    }
+
+    /// <inheritdoc />
+    public Task<LyricResponse?> GetLyricsAsync(string id, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!LyricsCache.TryGetValue(id, out var cached))
+        {
+            return Task.FromResult<LyricResponse?>(null);
+        }
+
+        return Task.FromResult<LyricResponse?>(new LyricResponse
+        {
+            Format = cached.Format,
+            Stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(cached.Content))
+        });
+    }
+
+    /// <summary>
+    /// Resolves synced or plain lyrics for a <see cref="LyricSearchRequest"/>.
+    /// </summary>
     public async Task<LyricResponse?> GetLyrics(LyricSearchRequest request, CancellationToken cancellationToken)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.SongName))
@@ -67,7 +121,7 @@ public class YouTubeLyricProvider : ILyricProvider, IHasOrder
             return new LyricResponse
             {
                 Format = "lrc",
-                Lyrics = synced
+                Stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(synced))
             };
         }
 
@@ -76,7 +130,7 @@ public class YouTubeLyricProvider : ILyricProvider, IHasOrder
             return new LyricResponse
             {
                 Format = "txt",
-                Lyrics = plain
+                Stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(plain))
             };
         }
 

@@ -3,6 +3,7 @@ using System.Text;
 using FluentAssertions;
 using Jellyfin.Plugin.YouTube.Providers;
 using MediaBrowser.Controller.Lyrics;
+using MediaBrowser.Model.Lyrics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -60,7 +61,8 @@ public class YouTubeLyricProviderTests
 
         result.Should().NotBeNull();
         result!.Format.Should().Be("lrc");
-        result.Lyrics.Should().Contain("[00:10.00] Line one");
+        using var reader = new StreamReader(result.Stream, Encoding.UTF8);
+        reader.ReadToEnd().Should().Contain("[00:10.00] Line one");
     }
 
     [Fact]
@@ -92,6 +94,7 @@ public class YouTubeLyricProviderTests
 
         result.Should().NotBeNull();
         result!.Format.Should().Be("txt");
-        result.Lyrics.Should().Be("Plain line only");
+        using var reader = new StreamReader(result.Stream, Encoding.UTF8);
+        reader.ReadToEnd().Should().Be("Plain line only");
     }
 }
