@@ -127,7 +127,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "YouTube search failed for query '{Query}'", query);
+            _logger.LogDebug(ex, "YouTube search failed for query '{Query}'", query);
         }
 
         return list;

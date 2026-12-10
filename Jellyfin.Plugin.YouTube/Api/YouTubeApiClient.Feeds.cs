@@ -99,7 +99,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Error fetching Innertube browseId {BrowseId} for {User}", browseId, usernameOrId);
+            _logger.LogDebug(ex, "Error fetching Innertube browseId {BrowseId} for {User}", browseId, usernameOrId);
         }
 
         if (results.Count == 0 && string.Equals(browseId, "VLWL", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(token))
@@ -128,11 +128,7 @@ public partial class YouTubeApiClient
             results = await SearchVideosAsync(query, null, maxResults, cancellationToken).ConfigureAwait(false);
         }
 
-        if (results.Count > 0)
-        {
-            _cache[cacheKey] = (results, DateTime.UtcNow);
-        }
-
+        _cache[cacheKey] = (results, DateTime.UtcNow);
         return results;
     }
 

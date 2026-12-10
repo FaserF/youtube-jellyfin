@@ -32,7 +32,9 @@ public class YouTubeImageProvider : IRemoteImageProvider, IHasOrder
     private YouTubeApiClient CreateClient() =>
         new(_httpClientFactory.CreateClient("YouTube"), _loggerFactory.CreateLogger<YouTubeApiClient>());
 
-    public bool Supports(BaseItem item) => item is Series or Season or Episode or Movie or Audio or MusicAlbum or MusicArtist or MusicVideo;
+    public bool Supports(BaseItem item) =>
+        item is Series or Season or Episode or Movie or Audio or MusicAlbum or MusicArtist or MusicVideo &&
+        YouTubeIdKeys.IsYouTubeItem(item, item.Path);
 
     public IEnumerable<ImageType> GetSupportedImages(BaseItem item)
     {

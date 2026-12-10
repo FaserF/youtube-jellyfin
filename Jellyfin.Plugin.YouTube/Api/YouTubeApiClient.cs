@@ -458,9 +458,9 @@ public partial class YouTubeApiClient : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Error refreshing YouTube OAuth token for {User}", usernameOrId);
+            _logger.LogDebug(ex, "Error refreshing YouTube OAuth token for {User}; backing off for 15m", usernameOrId);
             account.AccessToken = string.Empty;
-            account.TokenExpiresAtUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 120;
+            account.TokenExpiresAtUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 900;
         }
         finally
         {

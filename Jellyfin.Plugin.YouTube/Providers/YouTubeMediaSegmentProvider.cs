@@ -82,8 +82,11 @@ public class YouTubeMediaSegmentProvider : IMediaSegmentProvider
                 _httpClientFactory.CreateClient("YouTube"),
                 _loggerFactory.CreateLogger<YouTubeApiClient>());
 
-            var streamInfoTask = client.ResolveStreamAsync(videoId, cancellationToken);
+            var existingChapters = _chapterManager.GetChapters(item.Id);
             var sbTask = client.GetSponsorBlockSegmentsAsync(videoId, cancellationToken);
+            var streamInfoTask = existingChapters.Count > 0
+                ? Task.FromResult<YouTubeStreamInfoDto?>(null)
+                : client.ResolveStreamAsync(videoId, cancellationToken);
             await Task.WhenAll(streamInfoTask, sbTask).ConfigureAwait(false);
 
             var streamInfo = await streamInfoTask.ConfigureAwait(false);
