@@ -334,14 +334,14 @@ public partial class YouTubeApiClient
     {
         if (n >= 1_000_000)
         {
-            return $"{n / 1_000_000.0:0.#}M";
+            return (n / 1_000_000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "M";
         }
 
         if (n >= 1_000)
         {
-            return $"{n / 1_000.0:0.#}K";
+            return (n / 1_000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "K";
         }
 
-        return n.ToString();
+        return n.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }

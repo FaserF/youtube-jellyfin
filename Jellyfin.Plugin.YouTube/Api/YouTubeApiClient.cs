@@ -54,6 +54,7 @@ public partial class YouTubeApiClient : IDisposable
 
     private static readonly ConcurrentDictionary<string, HttpClient> _sharedProxyClients = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, DateTime> _proxyCooldownUntilUtc = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, int> _proxyFailureCount = new(StringComparer.OrdinalIgnoreCase);
     private static long _dataApiDisabledUntilTicks;
 
     private bool _disposed;
@@ -143,16 +144,32 @@ public partial class YouTubeApiClient : IDisposable
         using var fallbackRequest = await CloneHttpRequestMessageAsync(request, cancellationToken).ConfigureAwait(false);
         try
         {
-            return await _httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
+            var resp = await _httpClient.SendAsync(request, completionOption, cancellationToken).ConfigureAwait(false);
+            _proxyFailureCount.TryRemove(_proxyUrl, out _);
+            return resp;
         }
         catch (HttpRequestException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            var nextCooldown = DateTime.UtcNow.Add(ProxyFailureCooldown);
+            var failures = _proxyFailureCount.AddOrUpdate(_proxyUrl, 1, (_, c) => Math.Min(c + 1, 4));
+            var cooldownMinutes = failures switch
+            {
+                1 => 5,
+                2 => 15,
+                _ => 60
+            };
+            var nextCooldown = DateTime.UtcNow.AddMinutes(cooldownMinutes);
             var alreadyLogged = _proxyCooldownUntilUtc.TryGetValue(_proxyUrl, out var existing) && DateTime.UtcNow < existing;
             _proxyCooldownUntilUtc[_proxyUrl] = nextCooldown;
             if (!alreadyLogged)
             {
-                _logger.LogWarning("Proxy {ProxyUrl} unreachable ({Message}); falling back to direct connection for {Minutes}m", _proxyUrl, ex.Message, (int)ProxyFailureCooldown.TotalMinutes);
+                if (failures == 1)
+                {
+                    _logger.LogWarning("Proxy {ProxyUrl} unreachable ({Message}); falling back to direct connection for {Minutes}m", _proxyUrl, ex.Message, cooldownMinutes);
+                }
+                else
+                {
+                    _logger.LogDebug("Proxy {ProxyUrl} still unreachable ({Message}); backing off for {Minutes}m", _proxyUrl, ex.Message, cooldownMinutes);
+                }
             }
 
             return await _directHttpClient.SendAsync(fallbackRequest, completionOption, cancellationToken).ConfigureAwait(false);
@@ -196,6 +213,7 @@ public partial class YouTubeApiClient : IDisposable
     internal static void ResetRuntimeCircuitBreakersForTests()
     {
         _proxyCooldownUntilUtc.Clear();
+        _proxyFailureCount.Clear();
         Interlocked.Exchange(ref _dataApiDisabledUntilTicks, 0);
     }
 
@@ -206,10 +224,10 @@ public partial class YouTubeApiClient : IDisposable
              errBody.Contains("has not been used in project", StringComparison.OrdinalIgnoreCase) ||
              errBody.Contains("API has not been used", StringComparison.OrdinalIgnoreCase)))
         {
+            var nowTicks = DateTime.UtcNow.Ticks;
             var nextTicks = DateTime.UtcNow.Add(DataApiDisabledCooldown).Ticks;
-            var wasDisabled = IsDataApiDisabled();
-            Interlocked.Exchange(ref _dataApiDisabledUntilTicks, nextTicks);
-            if (!wasDisabled)
+            var prevTicks = Interlocked.Exchange(ref _dataApiDisabledUntilTicks, nextTicks);
+            if (prevTicks <= nowTicks)
             {
                 _logger.LogWarning("YouTube Data API v3 is disabled or not configured for this OAuth project; disabling Data API v3 calls for {Hours}h ({Context}).", (int)DataApiDisabledCooldown.TotalHours, context);
             }

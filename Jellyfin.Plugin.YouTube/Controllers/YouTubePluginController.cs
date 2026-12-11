@@ -363,6 +363,7 @@ public class YouTubePluginController : ControllerBase
         if (preferPlay && hasDirect)
         {
             if (string.IsNullOrWhiteSpace(Config.ProxyUrl) &&
+                !Request.Headers.ContainsKey("Origin") &&
                 info.DirectStreamUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 return Redirect(info.DirectStreamUrl);
@@ -391,6 +392,7 @@ public class YouTubePluginController : ControllerBase
         if (hasDirect)
         {
             if (string.IsNullOrWhiteSpace(Config.ProxyUrl) &&
+                !Request.Headers.ContainsKey("Origin") &&
                 info.DirectStreamUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 return Redirect(info.DirectStreamUrl);
@@ -461,12 +463,17 @@ public class YouTubePluginController : ControllerBase
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(Config.ProxyUrl) &&
-            audioUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (!ProxySecurityHelper.TryValidateTargetUri(audioUrl, out _, out var validationError))
         {
-            Response.Redirect(audioUrl, permanent: false);
+            _logger.LogWarning("Rejected audio proxy request for disallowed target URL: {Reason}", validationError);
+            Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
+
+        // Always proxy audio streams with CORS headers instead of redirecting to googlevideo.com (fixes browser CORS 302 errors).
+        Response.Headers["Access-Control-Allow-Origin"] = "*";
+        Response.Headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
+        Response.Headers["Access-Control-Allow-Headers"] = "Range, Accept-Encoding";
 
         try
         {

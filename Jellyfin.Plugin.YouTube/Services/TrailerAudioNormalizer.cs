@@ -41,67 +41,94 @@ public static class TrailerAudioNormalizer
                 return finalPath;
             }
 
-            var inputUrl = !string.IsNullOrWhiteSpace(info.HlsManifestUrl)
-                ? info.HlsManifestUrl
-                : info.DirectStreamUrl;
-            if (string.IsNullOrWhiteSpace(inputUrl))
+            var candidates = new List<(string VideoUrl, string? AudioUrl)>();
+            if (!string.IsNullOrWhiteSpace(info.DirectStreamUrl))
+            {
+                candidates.Add((info.DirectStreamUrl, info.AudioStreamUrl));
+            }
+
+            if (!string.IsNullOrWhiteSpace(info.HlsManifestUrl))
+            {
+                candidates.Add((info.HlsManifestUrl, null));
+            }
+
+            if (candidates.Count == 0)
             {
                 return null;
             }
 
-            var tmpPath = Path.Combine(CacheDir, $"{videoId}.{Guid.NewGuid():N}.tmp.mkv");
-            var args = new List<string> { "-y", "-loglevel", "error", "-i", inputUrl };
-            if (string.IsNullOrWhiteSpace(info.HlsManifestUrl) && !string.IsNullOrWhiteSpace(info.AudioStreamUrl))
+            var lastExit = 0;
+            var lastErr = string.Empty;
+            foreach (var (inputUrl, audioUrl) in candidates)
             {
-                args.Add("-i");
-                args.Add(info.AudioStreamUrl);
-                args.AddRange(new[] { "-map", "0:v:0", "-map", "1:a:0" });
-            }
-
-            args.AddRange(new[]
-            {
-                "-c:v", "copy",
-                "-af", "volume=-9dB",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-f", "matroska",
-                tmpPath
-            });
-
-            using var proc = new Process
-            {
-                StartInfo = new ProcessStartInfo
+                var tmpPath = Path.Combine(CacheDir, $"{videoId}.{Guid.NewGuid():N}.tmp.mkv");
+                var args = new List<string>
                 {
-                    FileName = "ffmpeg",
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
+                    "-y", "-loglevel", "error",
+                    "-user_agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+                    "-i", inputUrl
+                };
+                if (!string.IsNullOrWhiteSpace(audioUrl))
+                {
+                    args.Add("-user_agent");
+                    args.Add("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36");
+                    args.Add("-i");
+                    args.Add(audioUrl);
+                    args.AddRange(new[] { "-map", "0:v:0", "-map", "1:a:0" });
                 }
-            };
-            foreach (var a in args)
-            {
-                proc.StartInfo.ArgumentList.Add(a);
+
+                args.AddRange(new[]
+                {
+                    "-c:v", "copy",
+                    "-af", "volume=-9dB",
+                    "-c:a", "aac",
+                    "-b:a", "128k",
+                    "-f", "matroska",
+                    tmpPath
+                });
+
+                using var proc = new Process
+                {
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = "ffmpeg",
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    }
+                };
+                foreach (var a in args)
+                {
+                    proc.StartInfo.ArgumentList.Add(a);
+                }
+
+                proc.Start();
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(90));
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+
+                if (proc.ExitCode == 0 && File.Exists(tmpPath) && new FileInfo(tmpPath).Length > 10_000)
+                {
+                    File.Move(tmpPath, finalPath, overwrite: true);
+                    PruneCache();
+                    return finalPath;
+                }
+
+                lastExit = proc.ExitCode;
+                lastErr = await proc.StandardError.ReadToEndAsync(CancellationToken.None).ConfigureAwait(false);
+                if (File.Exists(tmpPath))
+                {
+                    File.Delete(tmpPath);
+                }
             }
 
-            proc.Start();
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(90));
-            await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-
-            if (proc.ExitCode == 0 && File.Exists(tmpPath) && new FileInfo(tmpPath).Length > 10_000)
+            var sanitizedErr = System.Text.RegularExpressions.Regex.Replace(lastErr, @"https://[^\s'""]+", "<url>");
+            if (sanitizedErr.Length > 300)
             {
-                File.Move(tmpPath, finalPath, overwrite: true);
-                PruneCache();
-                return finalPath;
+                sanitizedErr = sanitizedErr[..300] + "...";
             }
 
-            var err = await proc.StandardError.ReadToEndAsync(CancellationToken.None).ConfigureAwait(false);
-            logger.LogWarning("Trailer loudnorm ffmpeg failed for {VideoId} (exit={Code}): {Err}", videoId, proc.ExitCode, err);
-            if (File.Exists(tmpPath))
-            {
-                File.Delete(tmpPath);
-            }
-
+            logger.LogWarning("Trailer loudnorm ffmpeg failed for {VideoId} (exit={Code}): {Err}", videoId, lastExit, sanitizedErr);
             return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

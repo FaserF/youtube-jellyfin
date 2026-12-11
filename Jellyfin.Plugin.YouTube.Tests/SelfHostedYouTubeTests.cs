@@ -50,6 +50,7 @@ public class SelfHostedYouTubeTests
         }
         finally
         {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             if (File.Exists(tempDb)) File.Delete(tempDb);
         }
     }

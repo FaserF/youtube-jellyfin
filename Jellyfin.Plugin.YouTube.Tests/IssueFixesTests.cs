@@ -406,7 +406,7 @@ public class IssueFixesTests
             new Mock<ILibraryManager>().Object,
             new Mock<IUserManager>().Object,
             new Mock<ILogger<YouTubePluginController>>().Object,
-            new Mock<ILoggerFactory>().Object)
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = httpCtx }
         };
@@ -536,5 +536,68 @@ public class IssueFixesTests
         {
             YouTubeApiClient.ResetRuntimeCircuitBreakersForTests();
         }
+    }
+
+    [Fact]
+    public async Task PlayOrProxyAudioStream_ShouldProxyWithCorsHeadersInsteadOf302Redirect()
+    {
+        const string videoId = "mUs1cTest01";
+        const string innertubePlayerJson = """
+        {
+          "playabilityStatus": { "status": "OK" },
+          "videoDetails": { "videoId": "mUs1cTest01", "title": "Test Song", "lengthSeconds": "180", "author": "Artist" },
+          "streamingData": {
+            "formats": [
+              { "itag": 18, "url": "https://rr1---sn.googlevideo.com/videoplayback?mime=video/mp4", "mimeType": "video/mp4; codecs=\"avc1.42001E\"", "width": 640, "height": 360, "bitrate": 500000 }
+            ],
+            "adaptiveFormats": [
+              { "itag": 140, "url": "https://rr2---sn.googlevideo.com/videoplayback?mime=audio/mp4", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 128000 }
+            ]
+          }
+        }
+        """;
+
+        var handler = new StubHttpMessageHandler((req, _) =>
+        {
+            if (req.RequestUri != null && req.RequestUri.Host.Contains("googlevideo.com", StringComparison.OrdinalIgnoreCase))
+            {
+                var audioResp = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(new byte[] { 1, 2, 3, 4 })
+                };
+                audioResp.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/mp4");
+                return Task.FromResult(audioResp);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(innertubePlayerJson, Encoding.UTF8, "application/json")
+            });
+        });
+
+        var factory = new Mock<IHttpClientFactory>();
+        factory.Setup(f => f.CreateClient("YouTube")).Returns(() => new HttpClient(handler, disposeHandler: false));
+
+        var httpCtx = new DefaultHttpContext();
+        httpCtx.Request.Method = HttpMethods.Get;
+        httpCtx.Request.Path = $"/api/youtubePlugin/stream/{videoId}/audio.m4a";
+        httpCtx.Response.Body = new MemoryStream();
+
+        var controller = new YouTubePluginController(
+            factory.Object,
+            new Mock<ILibraryManager>().Object,
+            new Mock<IUserManager>().Object,
+            new Mock<ILogger<YouTubePluginController>>().Object,
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpCtx }
+        };
+
+        await controller.PlayOrProxyAudioStream(videoId, cancellationToken: TestContext.Current.CancellationToken);
+
+        httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        httpCtx.Response.Headers["Access-Control-Allow-Origin"].ToString().Should().Be("*");
+        httpCtx.Response.Headers["Location"].ToString().Should().BeEmpty();
+        httpCtx.Response.Body.Length.Should().Be(4);
     }
 }
