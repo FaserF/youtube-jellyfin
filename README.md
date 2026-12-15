@@ -1,16 +1,28 @@
+<!-- readme:header-start -->
+# repo
+
+<!-- ha-marketplace:exclude-start -->
+[![CI](https://github.com/FaserF/repo-template/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/repo-template/actions/workflows/ci.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/FaserF/repo-template?style=flat-square)](https://github.com/FaserF/repo-template/releases)
+[![License](https://img.shields.io/github/license/FaserF/repo-template.svg?style=flat-square)](LICENSE)
+[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
+<!-- ha-marketplace:exclude-end -->
+
+## 🧭 Quick Links
+
+| | | | |
+| :--- | :--- | :--- | :--- |
+| [📖 Repository](https://github.com/FaserF/repo-template) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/repo-template/issues) |
+| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+<!-- readme:header-end -->
+
+<!-- readme:custom-start -->
 <div align="center">
 
 # 📺 Jellyfin YouTube & YouTube Music Plugin (`Jellyfin.Plugin.YouTube`)
 
 **YouTube & YouTube Music Integration for Jellyfin 10.11+**
 
-[![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![Jellyfin 10.11+](https://img.shields.io/badge/Jellyfin-10.11%2B-00A4DC?logo=jellyfin&logoColor=white)](https://jellyfin.org/)
-[![YouTube Innertube & Data API v3](https://img.shields.io/badge/YouTube-TVHTML5%20%2B%20Data%20API%20v3-FF0000?logo=youtube&logoColor=white)](https://developers.google.com/youtube/v3)
-[![YouTube Music](https://img.shields.io/badge/YouTube%20Music-256kbps%20M4A%2FAAC-FF0000?logo=youtubemusic&logoColor=white)](https://music.youtube.com/)
-[![SponsorBlock](https://img.shields.io/badge/SponsorBlock-Server%20%2B%20Client-00D400)](https://sponsor.ajay.app/)
-[![ReturnYouTubeDislike](https://img.shields.io/badge/ReturnYouTubeDislike-Integrated-3EA6FF)](https://returnyoutubedislike.com/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 *Integrates YouTube and YouTube Music into Jellyfin across Web, Android TV, Apple TV, and mobile clients — with per-user OAuth 2.0 TV Device Code login, `.strm` libraries, DeArrow titles/thumbnails, Shorts filtering, SponsorBlock skip segments, ReturnYouTubeDislike ratings, and Innertube + `yt-dlp` stream resolution.*
 
@@ -568,3 +580,44 @@ The compiled plugin assembly (`Jellyfin.Plugin.YouTube.dll`, including embedded 
 <div align="center">
   <sub>Built with ❤️ by <a href="https://github.com/FaserF">FaserF</a> for the SmartLife & Jarvis Home Media Fleet.</sub>
 </div>
+<!-- readme:custom-end -->
+
+<!-- readme:install-start -->
+## 📦 Installation
+
+```bash
+git clone https://github.com/FaserF/repo-template.git
+cd repo
+```
+<!-- readme:install-end -->
+
+<!-- readme:support-start -->
+## ❤️ Support This Project
+
+> I maintain this project in my **free time** — bug hunting, new features, and testing on real hardware. Every donation helps keep open-source projects independent and 100% free.
+
+<div align="center">
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
+
+</div>
+<!-- readme:support-end -->
+
+<!-- readme:footer-start -->
+## 🤖 Autonomous Agent Commands
+
+Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
+
+- `@faserf-hermes-agent review` — Request an on-demand automated code review.
+- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.
+- `@faserf-hermes-agent help` — Display supported commands and capabilities.
+
+## 🤝 Contributing
+
+Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/FaserF/repo-template/issues).
+
+## 📄 License
+
+Distributed under the [MIT License](LICENSE).
+<!-- readme:footer-end -->
