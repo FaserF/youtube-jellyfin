@@ -586,7 +586,7 @@ The compiled plugin assembly (`Jellyfin.Plugin.YouTube.dll`, including embedded 
 
 ```bash
 git clone https://github.com/FaserF/youtube-jellyfin.git
-cd repo
+cd youtube-jellyfin
 ```
 <!-- readme:install-end -->
 
