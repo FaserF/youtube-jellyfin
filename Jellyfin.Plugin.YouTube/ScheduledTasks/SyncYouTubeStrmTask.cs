@@ -84,6 +84,7 @@ public class SyncYouTubeStrmTask : IScheduledTask
                     };
                     await folder.ValidateChildren(new Progress<double>(), opts, recursive: true, cancellationToken: cancellationToken).ConfigureAwait(false);
                     refreshed++;
+                    await Task.Delay(25, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
