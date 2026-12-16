@@ -23,7 +23,6 @@
 
 **YouTube & YouTube Music Integration for Jellyfin 10.11+**
 
-
 *Integrates YouTube and YouTube Music into Jellyfin across Web, Android TV, Apple TV, and mobile clients — with per-user OAuth 2.0 TV Device Code login, `.strm` libraries, DeArrow titles/thumbnails, Shorts filtering, SponsorBlock skip segments, ReturnYouTubeDislike ratings, and Innertube + `yt-dlp` stream resolution.*
 
 </div>
