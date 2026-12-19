@@ -1,0 +1,8 @@
+type: jellyfin-plugin
+site:
+  title: youtube-jellyfin
+features:
+  search: true
+  edit_link: true
+  last_updated: true
+  github_alerts: true

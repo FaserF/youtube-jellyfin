@@ -1,4 +1,10 @@
 <!-- readme:header-start -->
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=aa5cc3&height=200&section=header&text=youtube-jellyfin&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Jellyfin%20plugin%20integrating%20YouTube%20and%20YouTube%20Music%20with%20OAuth%20login%2C%20.strm%20libraries...&descAlignY=68&descSize=18" alt="youtube-jellyfin Banner" width="100%">
+</p>
+<!-- ha-marketplace:exclude-end -->
+
 # youtube-jellyfin
 
 <!-- ha-marketplace:exclude-start -->
@@ -6,15 +12,26 @@
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/youtube-jellyfin?style=flat-square)](https://github.com/FaserF/youtube-jellyfin/releases)
 [![License](https://img.shields.io/github/license/FaserF/youtube-jellyfin.svg?style=flat-square)](LICENSE)
 [![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
+[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/youtube-jellyfin/)
 <!-- ha-marketplace:exclude-end -->
+
+Jellyfin plugin integrating YouTube and YouTube Music with OAuth login, .strm libraries, SponsorBlock, and DeArrow
 
 ## 🧭 Quick Links
 
 | | | | |
 | :--- | :--- | :--- | :--- |
-| [📖 Repository](https://github.com/FaserF/youtube-jellyfin) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/youtube-jellyfin/issues) |
+| [📖 Docs](https://faserf.github.io/youtube-jellyfin/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/youtube-jellyfin/issues) |
 | [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
+
+<!-- readme:docs-start -->
+## 📖 Documentation & Guides
+
+> Browse the interactive documentation UI at **[https://faserf.github.io/youtube-jellyfin/](https://faserf.github.io/youtube-jellyfin/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+
+[🛡️ Security](https://faserf.github.io/youtube-jellyfin/security/)
+<!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
 <div align="center">
@@ -584,10 +601,9 @@ The compiled plugin assembly (`Jellyfin.Plugin.YouTube.dll`, including embedded 
 <!-- readme:install-start -->
 ## 📦 Installation
 
-```bash
-git clone https://github.com/FaserF/youtube-jellyfin.git
-cd repo
-```
+1. Open your **Jellyfin Dashboard → Plugins → Repositories**.
+2. Add the plugin repository or download the latest release from [GitHub Releases](https://github.com/FaserF/youtube-jellyfin/releases).
+3. Install the plugin from the catalog and restart Jellyfin.
 <!-- readme:install-end -->
 
 <!-- readme:support-start -->
@@ -601,6 +617,8 @@ cd repo
 [![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
 </div>
+
+More sponsorship options: [https://fabiseitz.de/sponsor.html](https://fabiseitz.de/sponsor.html)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->

@@ -1,5 +1,4 @@
-# Hermes Fleet Configuration
-type: generic
+type: jellyfin-plugin
 profile: full
 openhands:
   enabled: true
@@ -19,3 +18,23 @@ permissions:
   - autofix
   - pause
 custom_release: true
+deprecated: false
+pages:
+  enabled: true
+sponsors:
+  enabled: true
+  github: FaserF
+  paypal: FaserF
+readme:
+  managed: true
+  owner: FaserF
+  repo_name: youtube-jellyfin
+  title: youtube-jellyfin
+  tagline: Jellyfin plugin integrating YouTube and YouTube Music with OAuth login,
+    .strm libraries, SponsorBlock, and DeArrow
+  docs_url: https://faserf.github.io/youtube-jellyfin/
+  banner:
+    mode: capsule
+  quick_links: true
+  show_support: true
+  show_agent_commands: true
