@@ -488,6 +488,7 @@ public class SyncYouTubeStrmTask : IScheduledTask
             try
             {
                 var playlists = await client.GetUserPlaylistsAsync(primaryUser, 20, cancellationToken).ConfigureAwait(false);
+                var activeAlbumDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pl in playlists)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -497,10 +498,42 @@ public class SyncYouTubeStrmTask : IScheduledTask
                         continue;
                     }
 
+                    // Filter BEFORE creating albumDir and require majority music tracks so video/gaming playlists never leak into YouTube Music.
+                    var musicTracks = plTracks
+                        .Where(t => !string.IsNullOrWhiteSpace(t.VideoId) && Channels.YouTubeMusicChannel.IsLikelyMusicItem(t))
+                        .ToList();
+                    if (musicTracks.Count == 0 || musicTracks.Count * 2 < plTracks.Count)
+                    {
+                        logger.LogDebug("Skipping non-music YouTube playlist '{Title}' ({Music}/{Total} music tracks).", pl.Title, musicTracks.Count, plTracks.Count);
+                        continue;
+                    }
+
                     var safePl = SanitizeFileName(pl.Title);
                     var albumDir = Path.Combine(musicRoot, "04 - Meine YouTube Music Playlists", $"{safePl} [YouTubePlaylist-{pl.PlaylistId}]");
                     Directory.CreateDirectory(albumDir);
-                    musicAdded += await WriteMusicStrmTracksAsync(albumDir, plTracks, config, cancellationToken).ConfigureAwait(false);
+                    activeAlbumDirs.Add(albumDir);
+                    musicAdded += await WriteMusicStrmTracksAsync(albumDir, musicTracks, config, cancellationToken).ConfigureAwait(false);
+                }
+
+                // Prune stale/empty album directories under "04 - Meine YouTube Music Playlists" that are no longer valid music playlists.
+                var playlistsRoot = Path.Combine(musicRoot, "04 - Meine YouTube Music Playlists");
+                if (Directory.Exists(playlistsRoot))
+                {
+                    foreach (var dir in Directory.GetDirectories(playlistsRoot))
+                    {
+                        if (!activeAlbumDirs.Contains(dir))
+                        {
+                            try
+                            {
+                                Directory.Delete(dir, recursive: true);
+                                logger.LogInformation("Removed non-music/stale playlist album folder: {Dir}", dir);
+                            }
+                            catch (IOException ex)
+                            {
+                                logger.LogDebug(ex, "Could not delete stale playlist album folder {Dir}", dir);
+                            }
+                        }
+                    }
                 }
             }
             catch (Exception ex)
