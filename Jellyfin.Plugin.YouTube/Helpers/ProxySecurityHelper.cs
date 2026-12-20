@@ -84,7 +84,8 @@ public static class ProxySecurityHelper
     /// </summary>
     public static string BuildSignedStreamQuery(string videoId, string? userId = null, TimeSpan? ttl = null)
     {
-        var exp = DateTimeOffset.UtcNow.Add(ttl ?? TimeSpan.FromHours(6)).ToUnixTimeSeconds();
+        var configuredHours = Math.Clamp(Plugin.Instance?.Configuration?.StreamUrlSignatureTtlHours ?? 6, 1, 72);
+        var exp = DateTimeOffset.UtcNow.Add(ttl ?? TimeSpan.FromHours(configuredHours)).ToUnixTimeSeconds();
         var sig = ComputeStreamSignature(videoId, exp, userId);
         return string.IsNullOrEmpty(userId)
             ? $"exp={exp}&sig={Uri.EscapeDataString(sig)}"

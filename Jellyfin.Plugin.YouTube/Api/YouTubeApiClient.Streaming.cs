@@ -384,7 +384,7 @@ public partial class YouTubeApiClient
         url.Contains("hls_playlist", StringComparison.OrdinalIgnoreCase) ||
         url.Contains("hls_variant", StringComparison.OrdinalIgnoreCase);
 
-    private static readonly SemaphoreSlim YtDlpConcurrencySemaphore = new(4, 4);
+    private static int _activeYtDlpProcesses;
 
     private static async Task<string?> RunYtDlpJsonAsync(
         string ytDlpBin,
@@ -449,9 +449,22 @@ public partial class YouTubeApiClient
             psi.ArgumentList.Add(a);
         }
 
-        if (!await YtDlpConcurrencySemaphore.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false))
+        var maxConcurrent = Math.Clamp(config.MaxConcurrentYtDlpProcesses > 0 ? config.MaxConcurrentYtDlpProcesses : 4, 1, 16);
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (true)
         {
-            return null;
+            var current = Volatile.Read(ref _activeYtDlpProcesses);
+            if (current < maxConcurrent && Interlocked.CompareExchange(ref _activeYtDlpProcesses, current + 1, current) == current)
+            {
+                break;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                return null;
+            }
+
+            await Task.Delay(100).ConfigureAwait(false);
         }
 
         try
@@ -482,7 +495,7 @@ public partial class YouTubeApiClient
         }
         finally
         {
-            YtDlpConcurrencySemaphore.Release();
+            Interlocked.Decrement(ref _activeYtDlpProcesses);
         }
     }
 

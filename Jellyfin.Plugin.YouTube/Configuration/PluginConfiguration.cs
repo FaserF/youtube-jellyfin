@@ -285,6 +285,13 @@ public class PluginConfiguration : BasePluginConfiguration
                hostname.StartsWith("10.", StringComparison.Ordinal) ||
                hostname.StartsWith("192.168.", StringComparison.Ordinal);
     }
+    public int StreamUrlSignatureTtlHours { get; set; } = 6;
+
+    public int MaxConcurrentYtDlpProcesses { get; set; } = 4;
+
+    public int MaxPlaylistCacheEntries { get; set; } = 200;
+
+    public bool UsePrivateUserPlaylists { get; set; } = true;
 }
 
 public class YouTubeUserAccountEntry

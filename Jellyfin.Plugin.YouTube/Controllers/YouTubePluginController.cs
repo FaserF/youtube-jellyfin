@@ -1155,14 +1155,15 @@ public class YouTubePluginController : ControllerBase
 
         using var client = CreateClient();
         var items = await client.GetPlaylistVideosAsync(playlistId, targetUser, clampedMax, cancellationToken).ConfigureAwait(false);
+        var maxCache = Math.Clamp(Config.MaxPlaylistCacheEntries > 0 ? Config.MaxPlaylistCacheEntries : MaxPlaylistCacheEntries, 10, 5000);
         if (items.Count > 0)
         {
-            if (_playlistCache.Count >= MaxPlaylistCacheEntries)
+            if (_playlistCache.Count >= maxCache)
             {
                 var cutoff = DateTime.UtcNow - TimeSpan.FromMinutes(30);
                 foreach (var kv in _playlistCache)
                 {
-                    if (kv.Value.CachedAt < cutoff || _playlistCache.Count >= MaxPlaylistCacheEntries)
+                    if (kv.Value.CachedAt < cutoff || _playlistCache.Count >= maxCache)
                     {
                         _playlistCache.TryRemove(kv.Key, out _);
                     }

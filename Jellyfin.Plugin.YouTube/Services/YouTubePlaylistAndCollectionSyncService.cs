@@ -314,7 +314,8 @@ public class YouTubePlaylistAndCollectionSyncService : IHostedService
 
     private async Task UpsertPrivatePlaylistOrCollectionAsync(string name, List<Guid> itemIds, Guid? ownerUserId)
     {
-        if (ownerUserId.HasValue && ownerUserId.Value != Guid.Empty)
+        var usePrivate = Plugin.Instance?.Configuration?.UsePrivateUserPlaylists ?? true;
+        if (usePrivate && ownerUserId.HasValue && ownerUserId.Value != Guid.Empty)
         {
             try
             {
