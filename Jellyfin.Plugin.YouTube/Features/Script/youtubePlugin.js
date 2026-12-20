@@ -3,7 +3,26 @@
     console.log("[YouTube Self-Hosted YouTubeHub Hub] Client script active");
 
     function getUserId() {
-        return (window.ApiClient && window.ApiClient.getCurrentUserId && window.ApiClient.getCurrentUserId()) || "default";
+        return (window.ApiClient && window.ApiClient.getCurrentUserId && window.ApiClient.getCurrentUserId()) || "";
+    }
+
+    function getAccessToken() {
+        return (window.ApiClient && window.ApiClient.accessToken && window.ApiClient.accessToken()) || "";
+    }
+
+    function authHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        var token = getAccessToken();
+        if (token) {
+            headers["Authorization"] = 'MediaBrowser Token="' + token + '"';
+        }
+        return headers;
+    }
+
+    function authFetch(url, opts) {
+        var options = Object.assign({}, opts || {});
+        options.headers = authHeaders(options.headers);
+        return fetch(url, options);
     }
 
     function esc(s) {
@@ -83,7 +102,7 @@
             modal.remove();
         };
 
-        fetch("/api/youtubePlugin/selfhosted/status?userId=" + encodeURIComponent(uid))
+        authFetch("/api/youtubePlugin/selfhosted/status?userId=" + encodeURIComponent(uid))
             .then(function (r) { return r.json(); })
             .then(function (s) {
                 var b = document.getElementById("ytStoreBadge");
@@ -94,7 +113,7 @@
             var panel = document.getElementById("ytAccountPanel");
             panel.style.display = panel.style.display === "none" ? "block" : "none";
             try {
-                var r = await fetch("/api/youtubePlugin/users");
+                var r = await authFetch("/api/youtubePlugin/users");
                 var d = await r.json();
                 var me = (d.users || []).find(function (u) {
                     return (u.id && u.id.replace(/-/g, "") === uid.replace(/-/g, "")) || u.username.toLowerCase() === uid.toLowerCase();
@@ -110,7 +129,7 @@
             var btn = document.getElementById("ytImportGoogleBtn");
             btn.textContent = "Importiere...";
             try {
-                var r = await fetch("/api/youtubePlugin/google/import?userId=" + encodeURIComponent(uid), { method: "POST" });
+                var r = await authFetch("/api/youtubePlugin/google/import?userId=" + encodeURIComponent(uid), { method: "POST" });
                 var d = await r.json();
                 btn.textContent = "✅ " + d.subscriptions + " Abos, " + d.playlists + " Playlists, " + d.likes + " Likes";
             } catch (e) {
@@ -120,14 +139,14 @@
 
         document.getElementById("ytStartDeviceAuth").onclick = async function () {
             if (pollTimer) clearInterval(pollTimer);
-            var r = await fetch("/api/youtubePlugin/auth/device-code", { method: "POST" });
+            var r = await authFetch("/api/youtubePlugin/auth/device-code", { method: "POST" });
             var data = await r.json();
             document.getElementById("ytDeviceCodeArea").style.display = "block";
             document.getElementById("ytUserCodeDisplay").textContent = data.user_code || "ERROR";
             if (data.device_code) {
                 pollTimer = setInterval(async function () {
                     try {
-                        var pr = await fetch("/api/youtubePlugin/auth/poll?deviceCode=" + encodeURIComponent(data.device_code) + "&jellyfinUserId=" + encodeURIComponent(uid), { method: "POST" });
+                        var pr = await authFetch("/api/youtubePlugin/auth/poll?deviceCode=" + encodeURIComponent(data.device_code) + "&jellyfinUserId=" + encodeURIComponent(uid), { method: "POST" });
                         var pd = await pr.json();
                         if (pd.success) {
                             clearInterval(pollTimer);
@@ -169,25 +188,26 @@
                     document.getElementById("ytAudioPlayerBar").style.display = "flex";
                     document.getElementById("ytAudioNowPlaying").textContent = "🎵 " + b.getAttribute("data-title");
                     var el = document.getElementById("ytAudioElement");
-                    el.src = "/api/youtubePlugin/stream/" + encodeURIComponent(b.getAttribute("data-audio")) + "/audio.m4a";
+                    var token = getAccessToken();
+                    el.src = "/api/youtubePlugin/stream/" + encodeURIComponent(b.getAttribute("data-audio")) + "/audio.m4a" + (token ? "?api_key=" + encodeURIComponent(token) : "");
                     el.play();
                 };
             });
             c.querySelectorAll("button[data-like]").forEach(function (b) {
                 b.onclick = async function () {
-                    await fetch("/api/youtubePlugin/likes/" + encodeURIComponent(b.getAttribute("data-like")) + "?liked=true&title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
+                    await authFetch("/api/youtubePlugin/likes/" + encodeURIComponent(b.getAttribute("data-like")) + "?liked=true&title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
                     b.textContent = "❤️";
                 };
             });
             c.querySelectorAll("button[data-wl]").forEach(function (b) {
                 b.onclick = async function () {
-                    await fetch("/api/youtubePlugin/playlists/WL/items/" + encodeURIComponent(b.getAttribute("data-wl")) + "?title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
+                    await authFetch("/api/youtubePlugin/playlists/WL/items/" + encodeURIComponent(b.getAttribute("data-wl")) + "?title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
                     b.textContent = "✅";
                 };
             });
             c.querySelectorAll("button[data-sub]").forEach(function (b) {
                 b.onclick = async function () {
-                    await fetch("/api/youtubePlugin/subscriptions/" + encodeURIComponent(b.getAttribute("data-sub")) + "?title=" + encodeURIComponent(b.getAttribute("data-chantitle")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
+                    await authFetch("/api/youtubePlugin/subscriptions/" + encodeURIComponent(b.getAttribute("data-sub")) + "?title=" + encodeURIComponent(b.getAttribute("data-chantitle")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
                     b.textContent = "🔔 Abonniert";
                 };
             });
@@ -201,7 +221,7 @@
             c.innerHTML = '<div style="color:#aaa;">Lade ' + esc(tab) + '...</div>';
 
             if (tab === "playlists") {
-                var pr = await fetch("/api/youtubePlugin/playlists?userId=" + encodeURIComponent(uid));
+                var pr = await authFetch("/api/youtubePlugin/playlists?userId=" + encodeURIComponent(uid));
                 var pd = await pr.json();
                 var pls = pd.playlists || [];
                 c.innerHTML = pls.length === 0 ? '<div style="color:#888;">Keine Playlists vorhanden.</div>' : pls.map(function (p) {
@@ -210,7 +230,7 @@
                 return;
             }
 
-            var r = await fetch("/api/youtubePlugin/feed/" + encodeURIComponent(tab) + "?userId=" + encodeURIComponent(uid));
+            var r = await authFetch("/api/youtubePlugin/feed/" + encodeURIComponent(tab) + "?userId=" + encodeURIComponent(uid));
             var d = await r.json();
             renderVideos(d.items || []);
         }
@@ -221,13 +241,13 @@
             var c = document.getElementById("ytSearchResults");
             if (q.indexOf("http") === 0 || q.indexOf("youtu.be") !== -1 || q.indexOf("youtube.com") !== -1 || q.indexOf("@") === 0) {
                 c.innerHTML = '<div style="color:#aaa;">Öffne YouTube-Link...</div>';
-                var or = await fetch("/api/youtubePlugin/open?url=" + encodeURIComponent(q));
+                var or = await authFetch("/api/youtubePlugin/open?url=" + encodeURIComponent(q));
                 var od = await or.json();
                 if (od.kind === "video" && od.item) { renderVideos([od.item]); return; }
                 if (od.videos) { renderVideos(od.videos); return; }
             }
             c.innerHTML = '<div style="color:#aaa;">Suche auf YouTube...</div>';
-            var r = await fetch("/api/youtubePlugin/search/all?q=" + encodeURIComponent(q));
+            var r = await authFetch("/api/youtubePlugin/search/all?q=" + encodeURIComponent(q));
             var d = await r.json();
             renderVideos(d.videos || []);
         }

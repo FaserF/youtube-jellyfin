@@ -40,6 +40,88 @@ public static class ProxySecurityHelper
         Timeout = TimeSpan.FromSeconds(30)
     };
 
+    private static readonly System.Text.RegularExpressions.Regex VideoIdRegex =
+        new(@"^[A-Za-z0-9_-]{11}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Validates that a YouTube video ID strictly matches the 11-character URL-safe format.
+    /// </summary>
+    public static bool IsValidYouTubeVideoId(string? videoId) =>
+        !string.IsNullOrWhiteSpace(videoId) && VideoIdRegex.IsMatch(videoId);
+
+    /// <summary>
+    /// Computes an HMAC-SHA256 URL-safe signature for an expiring stream endpoint URL.
+    /// </summary>
+    public static string ComputeStreamSignature(string videoId, long expiresUnixSeconds, string? userId = null)
+    {
+        var payload = $"stream:{videoId}:{expiresUnixSeconds}:{userId ?? string.Empty}";
+        return ComputeSignature(payload);
+    }
+
+    /// <summary>
+    /// Verifies an expiring HMAC-SHA256 signature for a stream endpoint URL in constant time.
+    /// </summary>
+    public static bool VerifyStreamSignature(string videoId, long expiresUnixSeconds, string? signature, string? userId = null)
+    {
+        if (string.IsNullOrWhiteSpace(signature) || !IsValidYouTubeVideoId(videoId))
+        {
+            return false;
+        }
+
+        if (expiresUnixSeconds <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+        {
+            return false;
+        }
+
+        var expected = Encoding.UTF8.GetBytes(ComputeStreamSignature(videoId, expiresUnixSeconds, userId));
+        var actual = Encoding.UTF8.GetBytes(signature.Trim());
+        return expected.Length == actual.Length &&
+               CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    /// <summary>
+    /// Builds a signed expiring query string (exp, sig, and optional uid) for stream endpoints.
+    /// </summary>
+    public static string BuildSignedStreamQuery(string videoId, string? userId = null, TimeSpan? ttl = null)
+    {
+        var exp = DateTimeOffset.UtcNow.Add(ttl ?? TimeSpan.FromHours(6)).ToUnixTimeSeconds();
+        var sig = ComputeStreamSignature(videoId, exp, userId);
+        return string.IsNullOrEmpty(userId)
+            ? $"exp={exp}&sig={Uri.EscapeDataString(sig)}"
+            : $"exp={exp}&uid={Uri.EscapeDataString(userId)}&sig={Uri.EscapeDataString(sig)}";
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex StreamUrlVideoIdRegex =
+        new(@"/api/youtubePlugin/stream/([A-Za-z0-9_-]{11})(?:/|$|\?)", System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Appends an expiring HMAC-SHA256 signature to a plugin stream URL if it is not already signed.
+    /// </summary>
+    public static string SignStreamUrlIfNeeded(string? url, string? fallbackVideoId = null, string? userId = null, TimeSpan? ttl = null)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !url.Contains("/api/youtubePlugin/stream/", StringComparison.OrdinalIgnoreCase) ||
+            url.Contains("sig=", StringComparison.OrdinalIgnoreCase))
+        {
+            return url ?? string.Empty;
+        }
+
+        var videoId = fallbackVideoId;
+        var match = StreamUrlVideoIdRegex.Match(url);
+        if (match.Success)
+        {
+            videoId = match.Groups[1].Value;
+        }
+
+        if (!IsValidYouTubeVideoId(videoId))
+        {
+            return url;
+        }
+
+        var sep = url.Contains('?') ? "&" : "?";
+        return $"{url}{sep}{BuildSignedStreamQuery(videoId!, userId, ttl)}";
+    }
+
     /// <summary>
     /// Computes an HMAC-SHA256 URL-safe signature for a proxy target URL.
     /// </summary>

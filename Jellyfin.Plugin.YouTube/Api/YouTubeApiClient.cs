@@ -229,7 +229,7 @@ public partial class YouTubeApiClient : IDisposable
             var prevTicks = Interlocked.Exchange(ref _dataApiDisabledUntilTicks, nextTicks);
             if (prevTicks <= nowTicks)
             {
-                _logger.LogWarning("YouTube Data API v3 is disabled or not configured for this OAuth project; disabling Data API v3 calls for {Hours}h ({Context}).", (int)DataApiDisabledCooldown.TotalHours, context);
+                _logger.LogInformation("YouTube Data API v3 is disabled or not configured for this OAuth project; disabling Data API v3 calls for {Hours}h ({Context}).", (int)DataApiDisabledCooldown.TotalHours, context);
             }
 
             return;

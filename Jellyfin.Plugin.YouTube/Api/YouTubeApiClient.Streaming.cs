@@ -384,6 +384,8 @@ public partial class YouTubeApiClient
         url.Contains("hls_playlist", StringComparison.OrdinalIgnoreCase) ||
         url.Contains("hls_variant", StringComparison.OrdinalIgnoreCase);
 
+    private static readonly SemaphoreSlim YtDlpConcurrencySemaphore = new(4, 4);
+
     private static async Task<string?> RunYtDlpJsonAsync(
         string ytDlpBin,
         string videoId,
@@ -447,29 +449,41 @@ public partial class YouTubeApiClient
             psi.ArgumentList.Add(a);
         }
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        using var proc = Process.Start(psi);
-        if (proc == null)
+        if (!await YtDlpConcurrencySemaphore.WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false))
         {
             return null;
         }
 
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-        var stderrTask = proc.StandardError.ReadToEndAsync();
         try
         {
-            await proc.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                return null;
+            }
+
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+            try
+            {
+                await proc.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
+                return null;
+            }
+
+            var stdout = await stdoutTask.ConfigureAwait(false);
+            _ = await stderrTask.ConfigureAwait(false);
+
+            return proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(stdout) ? stdout : null;
         }
-        catch (OperationCanceledException)
+        finally
         {
-            try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }
-            return null;
+            YtDlpConcurrencySemaphore.Release();
         }
-
-        var stdout = await stdoutTask.ConfigureAwait(false);
-        _ = await stderrTask.ConfigureAwait(false);
-
-        return proc.ExitCode == 0 && !string.IsNullOrWhiteSpace(stdout) ? stdout : null;
     }
 
     private static void ParseSubtitlesAndCaptions(JsonElement root, YouTubeStreamInfoDto info)

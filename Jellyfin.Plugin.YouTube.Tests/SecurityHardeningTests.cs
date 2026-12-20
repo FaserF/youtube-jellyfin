@@ -149,6 +149,81 @@ public class SecurityHardeningTests
         var syncTrailersAuth = controllerType.GetMethod(nameof(YouTubePluginController.SyncTrailers))!.GetCustomAttribute<AuthorizeAttribute>();
         syncTrailersAuth.Should().NotBeNull();
         syncTrailersAuth!.Policy.Should().Be("RequiresElevation");
+
+        var deviceCodeAuth = controllerType.GetMethod(nameof(YouTubePluginController.RequestDeviceCode))!.GetCustomAttribute<AuthorizeAttribute>();
+        deviceCodeAuth.Should().NotBeNull();
+        deviceCodeAuth!.Policy.Should().Be("RequiresElevation");
+
+        controllerType.GetMethod(nameof(YouTubePluginController.GetPlaylistVideos))!
+            .GetCustomAttribute<AllowAnonymousAttribute>().Should().BeNull();
+        controllerType.GetMethod(nameof(YouTubePluginController.GetHomeSectionItems))!
+            .GetCustomAttribute<AllowAnonymousAttribute>().Should().BeNull();
+    }
+
+    [Fact]
+    public void YouTubeSelfHostedController_ShouldRequireAuthorize()
+    {
+        var controllerType = typeof(YouTubeSelfHostedController);
+        controllerType.GetCustomAttribute<AuthorizeAttribute>().Should().NotBeNull();
+        foreach (var method in controllerType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            method.GetCustomAttribute<AllowAnonymousAttribute>().Should().BeNull($"{method.Name} must not allow anonymous access");
+        }
+    }
+
+    [Theory]
+    [InlineData("dQw4w9WgXcQ", true)]
+    [InlineData("abc_DEF-123", true)]
+    [InlineData("short", false)]
+    [InlineData("../../etc/passwd", false)]
+    [InlineData("dQw4w9WgXcQ&extra=1", false)]
+    [InlineData("", false)]
+    public void IsValidYouTubeVideoId_ShouldRejectMalformedIds(string videoId, bool expected)
+    {
+        ProxySecurityHelper.IsValidYouTubeVideoId(videoId).Should().Be(expected);
+    }
+
+    [Fact]
+    public void StreamSignature_ShouldVerifyUnexpiredAndRejectExpiredOrTampered()
+    {
+        const string vid = "dQw4w9WgXcQ";
+        var validExp = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var sig = ProxySecurityHelper.ComputeStreamSignature(vid, validExp, "alice");
+
+        ProxySecurityHelper.VerifyStreamSignature(vid, validExp, sig, "alice").Should().BeTrue();
+        ProxySecurityHelper.VerifyStreamSignature(vid, validExp, sig, "bob").Should().BeFalse();
+        ProxySecurityHelper.VerifyStreamSignature("AAAAAAAAAAA", validExp, sig, "alice").Should().BeFalse();
+        ProxySecurityHelper.VerifyStreamSignature(vid, validExp, "bad_sig", "alice").Should().BeFalse();
+
+        var expiredExp = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeSeconds();
+        var expiredSig = ProxySecurityHelper.ComputeStreamSignature(vid, expiredExp, "alice");
+        ProxySecurityHelper.VerifyStreamSignature(vid, expiredExp, expiredSig, "alice").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PlayOrProxyStream_ShouldRejectUnsignedAnonymousAndInvalidVideoId()
+    {
+        var controller = new YouTubePluginController(
+            new Mock<IHttpClientFactory>().Object,
+            new Mock<ILibraryManager>().Object,
+            new Mock<IUserManager>().Object,
+            new Mock<ILogger<YouTubePluginController>>().Object,
+            new Mock<ILoggerFactory>().Object)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity())
+                }
+            }
+        };
+
+        var invalidId = await controller.PlayOrProxyStream("not-a-valid-id!!", cancellationToken: TestContext.Current.CancellationToken);
+        invalidId.Should().BeOfType<BadRequestObjectResult>();
+
+        var unsigned = await controller.PlayOrProxyStream("dQw4w9WgXcQ", cancellationToken: TestContext.Current.CancellationToken);
+        unsigned.Should().BeOfType<UnauthorizedObjectResult>();
     }
 
     [Fact]

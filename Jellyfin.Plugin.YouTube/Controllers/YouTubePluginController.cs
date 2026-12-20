@@ -124,6 +124,7 @@ public class YouTubePluginController : ControllerBase
     }
 
     [HttpPost("auth/device-code")]
+    [Authorize(Policy = "RequiresElevation")]
     public async Task<ActionResult<YouTubeDeviceCodeResponse>> RequestDeviceCode(
         [FromBody] DeviceCodeRequest? request = null,
         CancellationToken cancellationToken = default)
@@ -300,6 +301,26 @@ public class YouTubePluginController : ControllerBase
         }
     }
 
+    private ActionResult? ValidateStreamAccess(string cleanId, long? exp, string? sig, string? uid)
+    {
+        if (!ProxySecurityHelper.IsValidYouTubeVideoId(cleanId))
+        {
+            return BadRequest(new { error = "Invalid YouTube video ID format" });
+        }
+
+        if (User?.Identity?.IsAuthenticated == true)
+        {
+            return null;
+        }
+
+        if (exp.HasValue && ProxySecurityHelper.VerifyStreamSignature(cleanId, exp.Value, sig, uid))
+        {
+            return null;
+        }
+
+        return Unauthorized(new { error = "Authentication or valid signed stream URL required" });
+    }
+
     [HttpGet("stream/{videoId}/play")]
     [HttpGet("stream/{videoId}/master.m3u8")]
     [HttpHead("stream/{videoId}/play")]
@@ -308,9 +329,16 @@ public class YouTubePluginController : ControllerBase
     public async Task<ActionResult> PlayOrProxyStream(
         [FromRoute] string videoId,
         [FromQuery] bool isTrailer = false,
+        [FromQuery] long? exp = null,
+        [FromQuery] string? sig = null,
+        [FromQuery] string? uid = null,
         CancellationToken cancellationToken = default)
     {
         var cleanId = CleanVideoId(videoId);
+        if (ValidateStreamAccess(cleanId, exp, sig, uid) is { } accessErr)
+        {
+            return accessErr;
+        }
         using var client = CreateClient();
         YouTubeStreamInfoDto? info;
         try
@@ -415,9 +443,17 @@ public class YouTubePluginController : ControllerBase
         [FromRoute] string videoId,
         [FromRoute] string? formatId = null,
         [FromQuery] string? lang = null,
+        [FromQuery] long? exp = null,
+        [FromQuery] string? sig = null,
+        [FromQuery] string? uid = null,
         CancellationToken cancellationToken = default)
     {
         var cleanId = CleanVideoId(videoId);
+        if (ValidateStreamAccess(cleanId, exp, sig, uid) is ObjectResult errObj)
+        {
+            Response.StatusCode = errObj.StatusCode ?? StatusCodes.Status401Unauthorized;
+            return;
+        }
         using var client = CreateClient();
         YouTubeStreamInfoDto? info;
         try
@@ -533,9 +569,16 @@ public class YouTubePluginController : ControllerBase
     public async Task<ActionResult> GetSubtitleVtt(
         [FromRoute] string videoId,
         [FromRoute] string lang,
+        [FromQuery] long? exp = null,
+        [FromQuery] string? sig = null,
+        [FromQuery] string? uid = null,
         CancellationToken cancellationToken = default)
     {
         var cleanId = CleanVideoId(videoId);
+        if (ValidateStreamAccess(cleanId, exp, sig, uid) is { } accessErr)
+        {
+            return accessErr;
+        }
         using var client = CreateClient();
         var info = await client.ResolveStreamAsync(cleanId, cancellationToken).ConfigureAwait(false);
         if (info == null || (info.Subtitles.Count == 0 && info.SubtitleTracks.Count == 0))
@@ -1069,27 +1112,41 @@ public class YouTubePluginController : ControllerBase
             return NotFound(new { error = "No trailer found" });
         }
 
-        var streamUrl = $"/api/youtubePlugin/stream/{videoId}/master.m3u8?isTrailer=true";
+        var signedQuery = ProxySecurityHelper.BuildSignedStreamQuery(videoId);
+        var streamUrl = $"/api/youtubePlugin/stream/{videoId}/master.m3u8?isTrailer=true&{signedQuery}";
         return Ok(new { success = true, itemId, videoId, streamUrl });
     }
 
+    private const int MaxPlaylistCacheEntries = 200;
     private static readonly ConcurrentDictionary<string, (DateTime CachedAt, List<YouTubeVideoItem> Items)> _playlistCache = new(StringComparer.OrdinalIgnoreCase);
 
     [HttpGet("playlist/{playlistId}")]
-    [AllowAnonymous]
     public async Task<ActionResult> GetPlaylistVideos(
         [FromRoute] string playlistId,
         [FromQuery] string? userId = null,
         [FromQuery] int maxResults = 100,
         CancellationToken cancellationToken = default)
     {
+        if (!ControllerAuthHelper.TryGetCaller(User, _userManager, out var caller) || caller == null)
+        {
+            return Unauthorized();
+        }
+
+        if (!ControllerAuthHelper.IsOwnerOrAdmin(caller, userId))
+        {
+            return Forbid();
+        }
+
         if (string.IsNullOrWhiteSpace(playlistId))
         {
             return BadRequest(new { error = "Missing playlistId" });
         }
 
+        var targetUser = !string.IsNullOrWhiteSpace(userId)
+            ? userId
+            : (caller.UserId != Guid.Empty ? caller.UserId.ToString("N") : caller.Username);
         var clampedMax = Math.Clamp(maxResults, 1, 200);
-        var cacheKey = $"{playlistId}:{clampedMax}";
+        var cacheKey = $"{PluginConfiguration.NormalizeId(targetUser)}:{playlistId}:{clampedMax}";
         if (_playlistCache.TryGetValue(cacheKey, out var cached) &&
             (DateTime.UtcNow - cached.CachedAt) < TimeSpan.FromMinutes(30))
         {
@@ -1097,9 +1154,21 @@ public class YouTubePluginController : ControllerBase
         }
 
         using var client = CreateClient();
-        var items = await client.GetPlaylistVideosAsync(playlistId, userId, clampedMax, cancellationToken).ConfigureAwait(false);
+        var items = await client.GetPlaylistVideosAsync(playlistId, targetUser, clampedMax, cancellationToken).ConfigureAwait(false);
         if (items.Count > 0)
         {
+            if (_playlistCache.Count >= MaxPlaylistCacheEntries)
+            {
+                var cutoff = DateTime.UtcNow - TimeSpan.FromMinutes(30);
+                foreach (var kv in _playlistCache)
+                {
+                    if (kv.Value.CachedAt < cutoff || _playlistCache.Count >= MaxPlaylistCacheEntries)
+                    {
+                        _playlistCache.TryRemove(kv.Key, out _);
+                    }
+                }
+            }
+
             _playlistCache[cacheKey] = (DateTime.UtcNow, items);
         }
 
@@ -1107,19 +1176,28 @@ public class YouTubePluginController : ControllerBase
     }
 
     [HttpGet("sections/{sectionId}")]
-    [AllowAnonymous]
     public async Task<ActionResult> GetHomeSectionItems(
         [FromRoute] string sectionId,
         [FromQuery] string? userId = null,
         CancellationToken cancellationToken = default)
     {
+        if (!ControllerAuthHelper.TryGetCaller(User, _userManager, out var caller) || caller == null)
+        {
+            return Unauthorized();
+        }
+
+        if (!ControllerAuthHelper.IsOwnerOrAdmin(caller, userId))
+        {
+            return Forbid();
+        }
+
         if (_virtualStore == null)
         {
             return Ok(new QueryResult<BaseItemDto>(Array.Empty<BaseItemDto>()));
         }
 
         using var client = CreateClient();
-        var effectiveUser = !string.IsNullOrWhiteSpace(userId) ? userId : (string.IsNullOrWhiteSpace(Config.PrimaryJellyfinUser) ? null : Config.PrimaryJellyfinUser);
+        var effectiveUser = !string.IsNullOrWhiteSpace(userId) ? userId : caller.Username;
         var isMusic = string.Equals(sectionId, "ytmusic", StringComparison.OrdinalIgnoreCase);
         var browseId = sectionId switch
         {

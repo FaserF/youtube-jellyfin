@@ -142,17 +142,24 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                 {
                     var baseUrl = SyncYouTubeStrmTask.GetStrmServerBaseUrl(Plugin.Instance?.Configuration ?? new PluginConfiguration());
                     var strmContent = $"{baseUrl}/api/youtubePlugin/stream/{videoId}/play?isTrailer=true\n";
-                    await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
 
-                    var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
+                        var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
 <movie>
   <title>{SecurityElement.Escape(movie.Name)} - Trailer</title>
   <plot>{SecurityElement.Escape($"Offizieller Trailer für {movie.Name} ({movie.ProductionYear})")}</plot>
   <uniqueid type=""youtube"">{videoId}</uniqueid>
 </movie>";
-                    await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
-                    totalAdded++;
-                    logger.LogInformation("Added YouTube trailer for movie '{Name}' ({Year}): videoId={VideoId}", movie.Name, movie.ProductionYear, videoId);
+                        await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
+                        totalAdded++;
+                        logger.LogInformation("Added YouTube trailer for movie '{Name}' ({Year}): videoId={VideoId}", movie.Name, movie.ProductionYear, videoId);
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        logger.LogDebug(ex, "Skipping movie trailer write for '{Name}': permission denied at {Path}", movie.Name, movieDir);
+                    }
                 }
             }
         }
@@ -215,17 +222,24 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                 {
                     var baseUrl = SyncYouTubeStrmTask.GetStrmServerBaseUrl(Plugin.Instance?.Configuration ?? new PluginConfiguration());
                     var strmContent = $"{baseUrl}/api/youtubePlugin/stream/{videoId}/play?isTrailer=true\n";
-                    await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await File.WriteAllTextAsync(trailerStrm, strmContent, cancellationToken).ConfigureAwait(false);
 
-                    var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
+                        var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
 <trailer>
   <title>{SecurityElement.Escape(series.Name)} - Trailer</title>
   <plot>{SecurityElement.Escape($"Offizieller Trailer für {series.Name} ({series.ProductionYear})")}</plot>
   <uniqueid type=""youtube"">{videoId}</uniqueid>
 </trailer>";
-                    await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
-                    totalAdded++;
-                    logger.LogInformation("Added YouTube trailer for series '{Name}': videoId={VideoId}", series.Name, videoId);
+                        await File.WriteAllTextAsync(trailerNfo, nfoContent, cancellationToken).ConfigureAwait(false);
+                        totalAdded++;
+                        logger.LogInformation("Added YouTube trailer for series '{Name}': videoId={VideoId}", series.Name, videoId);
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        logger.LogDebug(ex, "Skipping series trailer write for '{Name}': permission denied at {Path}", series.Name, series.Path);
+                    }
                 }
             }
         }

@@ -62,6 +62,23 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                 var item = _libraryManager.GetItemById(itemId.Value);
                 if (item != null)
                 {
+                    // Enforce Jellyfin item visibility / parental controls for the authenticated caller
+                    var userManager = context.HttpContext.RequestServices?.GetService<IUserManager>();
+                    if (userManager != null && context.HttpContext.User?.Identity?.IsAuthenticated == true)
+                    {
+                        var userIdRaw = context.HttpContext.User.FindFirst("Jellyfin-UserId")?.Value
+                                        ?? context.HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        if (Guid.TryParse(userIdRaw, out var callerGuid))
+                        {
+                            var jfUser = userManager.GetUserById(callerGuid);
+                            if (jfUser != null && !item.IsVisible(jfUser))
+                            {
+                                context.Result = new ForbidResult();
+                                return;
+                            }
+                        }
+                    }
+
                     var isTrailer = item is Trailer ||
                                     (item.Path != null && (item.Path.Contains("-trailer", StringComparison.OrdinalIgnoreCase) ||
                                                           item.Path.Contains(".trailer.", StringComparison.OrdinalIgnoreCase)));
@@ -131,6 +148,23 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                                             }
                                         }
 
+                                        ytSource.Path = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ytSource.Path, videoId);
+                                        if (ytSource.MediaStreams != null)
+                                        {
+                                            foreach (var ms in ytSource.MediaStreams)
+                                            {
+                                                if (!string.IsNullOrWhiteSpace(ms.Path))
+                                                {
+                                                    ms.Path = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ms.Path, videoId);
+                                                }
+
+                                                if (!string.IsNullOrWhiteSpace(ms.DeliveryUrl))
+                                                {
+                                                    ms.DeliveryUrl = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ms.DeliveryUrl, videoId);
+                                                }
+                                            }
+                                        }
+
                                         ytSource.Protocol = MediaProtocol.Http;
                                         ytSource.IsRemote = true;
                                         ytSource.SupportsDirectPlay = true;
@@ -167,6 +201,7 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                             var target = isAudio
                                 ? $"{serverUrl}/api/youtubePlugin/stream/{videoId}/audio.m4a"
                                 : $"{serverUrl}/api/youtubePlugin/stream/{videoId}/{videoEndpoint}{trailerParam}";
+                            target = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(target, videoId);
 
                             context.Result = new RedirectResult(target);
                             return;
@@ -247,6 +282,23 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                                 {
                                     ms.DeliveryUrl = RewritePluginUrlHost(ms.DeliveryUrl, serverUrl);
                                 }
+                            }
+                        }
+                    }
+
+                    ytSource.Path = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ytSource.Path);
+                    if (ytSource.MediaStreams != null)
+                    {
+                        foreach (var ms in ytSource.MediaStreams)
+                        {
+                            if (!string.IsNullOrWhiteSpace(ms.Path))
+                            {
+                                ms.Path = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ms.Path);
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(ms.DeliveryUrl))
+                            {
+                                ms.DeliveryUrl = Helpers.ProxySecurityHelper.SignStreamUrlIfNeeded(ms.DeliveryUrl);
                             }
                         }
                     }

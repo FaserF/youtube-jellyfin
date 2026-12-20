@@ -500,7 +500,20 @@ public class YouTubePluginFullParityTests
             libMgr.Object,
             userMgr.Object,
             logger,
-            loggerFactory);
+            loggerFactory)
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+                {
+                    User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    [
+                        new System.Security.Claims.Claim("Jellyfin-UserId", Guid.NewGuid().ToString("N")),
+                        new System.Security.Claims.Claim("Jellyfin-User", "Alice")
+                    ], "TestAuth"))
+                }
+            }
+        };
 
         var result = await controller.GetPlaylistVideos("   ", cancellationToken: TestContext.Current.CancellationToken);
         result.Should().BeOfType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>();

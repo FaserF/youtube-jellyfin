@@ -411,7 +411,9 @@ public class IssueFixesTests
             ControllerContext = new ControllerContext { HttpContext = httpCtx }
         };
 
-        var res = await controller.PlayOrProxyStream("dQw4w9WgXcQ", false, TestContext.Current.CancellationToken);
+        var exp = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var sig = Jellyfin.Plugin.YouTube.Helpers.ProxySecurityHelper.ComputeStreamSignature("dQw4w9WgXcQ", exp);
+        var res = await controller.PlayOrProxyStream("dQw4w9WgXcQ", false, exp: exp, sig: sig, cancellationToken: TestContext.Current.CancellationToken);
         res.Should().BeOfType<OkResult>();
         httpCtx.Response.ContentType.Should().Be("video/mp4");
     }
@@ -593,7 +595,9 @@ public class IssueFixesTests
             ControllerContext = new ControllerContext { HttpContext = httpCtx }
         };
 
-        await controller.PlayOrProxyAudioStream(videoId, cancellationToken: TestContext.Current.CancellationToken);
+        var exp = DateTimeOffset.UtcNow.AddMinutes(30).ToUnixTimeSeconds();
+        var sig = Jellyfin.Plugin.YouTube.Helpers.ProxySecurityHelper.ComputeStreamSignature(videoId, exp);
+        await controller.PlayOrProxyAudioStream(videoId, exp: exp, sig: sig, cancellationToken: TestContext.Current.CancellationToken);
 
         httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         httpCtx.Response.Headers["Access-Control-Allow-Origin"].ToString().Should().Be("*");
