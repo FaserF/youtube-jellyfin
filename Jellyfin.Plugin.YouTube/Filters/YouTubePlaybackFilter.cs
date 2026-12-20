@@ -120,7 +120,7 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
 
                         if (isPlaybackInfoPath)
                         {
-                            var provider = _mediaSourceProvider ?? context.HttpContext.RequestServices.GetService<YouTubeMediaSourceProvider>();
+                            var provider = _mediaSourceProvider ?? context.HttpContext.RequestServices?.GetService<YouTubeMediaSourceProvider>();
                             if (provider != null)
                             {
                                 var sources = (await provider.GetMediaSources(item, context.HttpContext.RequestAborted).ConfigureAwait(false)).ToList();
