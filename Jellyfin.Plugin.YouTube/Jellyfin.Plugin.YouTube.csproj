@@ -54,8 +54,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
-    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <!-- Pin to Jellyfin host ABI (10.0.14 / .NET 10); newer bumps break Jellyfin PluginLoadContext -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.2" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
   <ItemGroup>
