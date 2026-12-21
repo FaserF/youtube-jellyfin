@@ -28,6 +28,7 @@ public class YouTubeMediaSourceProvider : IMediaSourceProvider, IHasOrder
     public int Order => -100;
 
     private static readonly ConcurrentDictionary<string, (MediaSourceInfo Source, DateTime CachedAt)> _sourceCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Task<YouTubeStreamInfoDto?>> _inFlightResolutions = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(4);
 
     public YouTubeMediaSourceProvider(
@@ -107,8 +108,28 @@ public class YouTubeMediaSourceProvider : IMediaSourceProvider, IHasOrder
                 {
                     using var fastCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     fastCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
-                    streamInfo = await client.ResolveStreamAsync(videoId, fastCts.Token).ConfigureAwait(false);
-                    hasCached = streamInfo != null;
+                    var resolveTask = _inFlightResolutions.GetOrAdd(videoId, id =>
+                        Task.Run(async () =>
+                        {
+                            try
+                            {
+                                return await client.ResolveStreamAsync(id, CancellationToken.None).ConfigureAwait(false);
+                            }
+                            finally
+                            {
+                                _inFlightResolutions.TryRemove(id, out _);
+                            }
+                        }));
+                    var done = await Task.WhenAny(resolveTask, Task.Delay(Timeout.Infinite, fastCts.Token)).ConfigureAwait(false);
+                    if (done == resolveTask)
+                    {
+                        streamInfo = await resolveTask.ConfigureAwait(false);
+                        hasCached = streamInfo != null;
+                    }
+                    else
+                    {
+                        client.PrefetchStreamInBackground(videoId);
+                    }
                 }
                 catch (OperationCanceledException)
                 {

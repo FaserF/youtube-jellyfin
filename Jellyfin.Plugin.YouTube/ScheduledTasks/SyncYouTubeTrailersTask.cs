@@ -56,7 +56,6 @@ public class SyncYouTubeTrailersTask : IScheduledTask
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         using var client = new YouTubeApiClient(_httpClientFactory.CreateClient("YouTube"), _loggerFactory.CreateLogger<YouTubeApiClient>());
         await PerformSyncAsync(client, config, _libraryManager, _logger, cancellationToken).ConfigureAwait(false);
-        _libraryManager.QueueLibraryScan();
         progress.Report(100);
     }
 
@@ -74,8 +73,19 @@ public class SyncYouTubeTrailersTask : IScheduledTask
         }
 
         var totalAdded = 0;
+        var liveSearches = 0;
+        const int maxLiveSearchesPerRun = 50;
+        var processedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var lang = config.TrailerLanguage ?? config.PreferredLanguage ?? "de-DE";
         var isGerman = lang.StartsWith("de", StringComparison.OrdinalIgnoreCase);
+
+        static bool IsSkippedVirtualRoot(string dir) =>
+            dir.Contains("/data/animekai", StringComparison.OrdinalIgnoreCase)
+            || dir.Contains("/data/streams", StringComparison.OrdinalIgnoreCase)
+            || dir.Contains("/data/mediathek", StringComparison.OrdinalIgnoreCase)
+            || dir.Contains("\\data\\animekai", StringComparison.OrdinalIgnoreCase)
+            || dir.Contains("\\data\\streams", StringComparison.OrdinalIgnoreCase)
+            || dir.Contains("\\data\\mediathek", StringComparison.OrdinalIgnoreCase);
 
         // 1. Process Movies
         try
@@ -96,7 +106,8 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                 }
 
                 var movieDir = Path.GetDirectoryName(movie.Path);
-                if (string.IsNullOrWhiteSpace(movieDir) || !Directory.Exists(movieDir))
+                if (string.IsNullOrWhiteSpace(movieDir) || !Directory.Exists(movieDir)
+                    || IsSkippedVirtualRoot(movieDir) || !processedDirs.Add(movieDir))
                 {
                     continue;
                 }
@@ -127,15 +138,22 @@ public class SyncYouTubeTrailersTask : IScheduledTask
                     }
                 }
 
-                // B: Fallback to YouTube anonymous search
+                // B: Fallback to YouTube anonymous search (capped per run)
                 if (string.IsNullOrWhiteSpace(videoId))
                 {
+                    if (liveSearches >= maxLiveSearchesPerRun)
+                    {
+                        continue;
+                    }
+
+                    liveSearches++;
                     var query = isGerman
                         ? $"{movie.Name} {movie.ProductionYear} Offizieller Trailer Deutsch"
                         : $"{movie.Name} {movie.ProductionYear} Official Trailer";
                     var results = await client.SearchVideosAsync(query, null, 5, cancellationToken).ConfigureAwait(false);
                     var candidate = results.FirstOrDefault(r => r.Title.Contains("trailer", StringComparison.OrdinalIgnoreCase)) ?? results.FirstOrDefault();
                     videoId = candidate?.VideoId;
+                    await Task.Delay(250, cancellationToken).ConfigureAwait(false);
                 }
 
                 if (!string.IsNullOrWhiteSpace(videoId))
@@ -181,7 +199,8 @@ public class SyncYouTubeTrailersTask : IScheduledTask
             foreach (var series in seriesList)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(series.Path) || !Directory.Exists(series.Path))
+                if (string.IsNullOrWhiteSpace(series.Path) || !Directory.Exists(series.Path)
+                    || IsSkippedVirtualRoot(series.Path) || !processedDirs.Add(series.Path))
                 {
                     continue;
                 }
@@ -210,12 +229,19 @@ public class SyncYouTubeTrailersTask : IScheduledTask
 
                 if (string.IsNullOrWhiteSpace(videoId))
                 {
+                    if (liveSearches >= maxLiveSearchesPerRun)
+                    {
+                        continue;
+                    }
+
+                    liveSearches++;
                     var query = isGerman
                         ? $"{series.Name} {series.ProductionYear} Offizieller Serie Trailer Deutsch"
                         : $"{series.Name} {series.ProductionYear} Official TV Series Trailer";
                     var results = await client.SearchVideosAsync(query, null, 5, cancellationToken).ConfigureAwait(false);
                     var candidate = results.FirstOrDefault(r => r.Title.Contains("trailer", StringComparison.OrdinalIgnoreCase)) ?? results.FirstOrDefault();
                     videoId = candidate?.VideoId;
+                    await Task.Delay(250, cancellationToken).ConfigureAwait(false);
                 }
 
                 if (!string.IsNullOrWhiteSpace(videoId))
@@ -248,7 +274,12 @@ public class SyncYouTubeTrailersTask : IScheduledTask
             logger.LogWarning(ex, "Error syncing series trailers");
         }
 
-        logger.LogInformation("YouTube trailer sync finished: {Added} new trailers written", totalAdded);
+        logger.LogInformation("YouTube trailer sync finished: {Added} new trailers written ({Searches} live searches, cap={Cap})", totalAdded, liveSearches, maxLiveSearchesPerRun);
+        if (totalAdded > 0)
+        {
+            libraryManager.QueueLibraryScan();
+        }
+
         return totalAdded;
     }
 
