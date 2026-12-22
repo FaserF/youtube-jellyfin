@@ -54,9 +54,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
-    <!-- Pin to Jellyfin host ABI (10.0.14 / .NET 10); ExcludeAssets+PrivateAssets prevent PluginLoadContext ABI conflicts -->
+    <!-- Microsoft.Data.Sqlite is provided by the Jellyfin host (10.0.14); Npgsql is NOT in stock Jellyfin and must ship with the plugin -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Npgsql" Version="10.0.3" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
   <ItemGroup>
