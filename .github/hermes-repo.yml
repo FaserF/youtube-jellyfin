@@ -1,0 +1,29 @@
+
+line_limit:
+  exclude:
+    - path: README.md
+      reason: Legacy README pending split into docs sub-pages
+    - path: Jellyfin.Plugin.YouTube.Tests/IssueFixesTests.cs
+      reason: Legacy issue regression test suite
+    - path: Jellyfin.Plugin.YouTube.Tests/YouTubePluginFullParityTests.cs
+      reason: Legacy parity test suite
+    - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.cs
+      reason: Legacy API client pending split
+    - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Feeds.cs
+      reason: Legacy API feeds partial pending split
+    - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Parsing.cs
+      reason: Legacy API parsing partial pending split
+    - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Streaming.cs
+      reason: Legacy API streaming partial pending split
+    - path: Jellyfin.Plugin.YouTube/Channels/YouTubeChannel.cs
+      reason: Legacy Jellyfin channel implementation
+    - path: Jellyfin.Plugin.YouTube/Configuration/configPage.html
+      reason: Legacy plugin config page HTML
+    - path: Jellyfin.Plugin.YouTube/Controllers/YouTubePluginController.cs
+      reason: Legacy API controller pending split
+    - path: Jellyfin.Plugin.YouTube/ScheduledTasks/SyncYouTubeStrmTask.cs
+      reason: Legacy scheduled sync task pending split
+    - path: Jellyfin.Plugin.YouTube/Services/YouTubeStartupService.cs
+      reason: Legacy startup service pending split
+    - path: Jellyfin.Plugin.YouTube/Configuration/ui/ui-core.js
+      reason: Generated FaserF shared UI core bundle
