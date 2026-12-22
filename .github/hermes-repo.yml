@@ -1,0 +1,28 @@
+line_limit:
+  exclude:
+  - path: Jellyfin.Plugin.YouTube/Configuration/ui/ui-core.js
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Controllers/YouTubePluginController.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/ScheduledTasks/SyncYouTubeStrmTask.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Channels/YouTubeChannel.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Configuration/configPage.html
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Parsing.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: README.md
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Feeds.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.Streaming.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube.Tests/IssueFixesTests.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Services/YouTubeStartupService.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube/Api/YouTubeApiClient.cs
+    reason: legacy pre-v8 file pending modular split
+  - path: Jellyfin.Plugin.YouTube.Tests/YouTubePluginFullParityTests.cs
+    reason: legacy pre-v8 file pending modular split
