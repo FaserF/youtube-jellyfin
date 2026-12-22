@@ -13,6 +13,8 @@
   "autoUpdate": false,
   "imagePath": "thumb.png",
   "assemblies": [
+    "Npgsql.dll",
+    "HtmlAgilityPack.dll",
     "Jellyfin.Plugin.YouTube.dll"
   ]
 }
