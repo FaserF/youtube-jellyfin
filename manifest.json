@@ -11,14 +11,6 @@
       {
         "version": "1.2.5.0",
         "changelog": "- plugin: Declare Npgsql.dll and HtmlAgilityPack.dll in meta.json assemblies so Jellyfin PluginLoadContext loads YouTube cleanly\n- abi: Ship Npgsql runtime assembly while keeping Microsoft.Data.Sqlite host-provided\n- abi: Add PrivateAssets=all to Sqlite and Npgsql to prevent transitive PluginLoadContext conflicts\n- youtube: Deduplicate/cap trailer sync, skip virtual roots, coalesce media sources\n- pages: Centralize GitHub Pages deployment on repo-template@v7\n- template: Sync repo-template v6.2.0 and bump @faserf/* to ^6.2.0\n- renovate: Adopt shared Jellyfin 12 ABI preset (repo-template v6.1.1)\n- template: Revert direct edit to template-managed files\n- v5: Sync workflows, pages config, security links, and jellyfin-ui v5 assets",
-        "targetAbi": "10.10.0.0",
-        "sourceUrl": "https://github.com/FaserF/youtube-jellyfin/releases/download/v1.2.5/youtube.zip",
-        "checksum": "203892e4c152c6b775e609d52e2cb8cd",
-        "timestamp": "2026-12-22T16:00:53Z"
-      },
-      {
-        "version": "1.2.5.0",
-        "changelog": "- plugin: Declare Npgsql.dll and HtmlAgilityPack.dll in meta.json assemblies so Jellyfin PluginLoadContext loads YouTube cleanly\n- abi: Ship Npgsql runtime assembly while keeping Microsoft.Data.Sqlite host-provided\n- abi: Add PrivateAssets=all to Sqlite and Npgsql to prevent transitive PluginLoadContext conflicts\n- youtube: Deduplicate/cap trailer sync, skip virtual roots, coalesce media sources\n- pages: Centralize GitHub Pages deployment on repo-template@v7\n- template: Sync repo-template v6.2.0 and bump @faserf/* to ^6.2.0\n- renovate: Adopt shared Jellyfin 12 ABI preset (repo-template v6.1.1)\n- template: Revert direct edit to template-managed files\n- v5: Sync workflows, pages config, security links, and jellyfin-ui v5 assets",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/FaserF/youtube-jellyfin/releases/download/v1.2.5/youtube.zip",
         "checksum": "203892e4c152c6b775e609d52e2cb8cd",
