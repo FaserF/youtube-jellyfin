@@ -68,7 +68,7 @@ public class YouTubePlaybackFilter : IAsyncActionFilter, IAsyncResultFilter
                     {
                         var userIdRaw = context.HttpContext.User.FindFirst("Jellyfin-UserId")?.Value
                                         ?? context.HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                        if (Guid.TryParse(userIdRaw, out var callerGuid))
+                        if (Guid.TryParse(userIdRaw, out var callerGuid) && callerGuid != Guid.Empty)
                         {
                             var jfUser = userManager.GetUserById(callerGuid);
                             if (jfUser != null && !item.IsVisible(jfUser))
