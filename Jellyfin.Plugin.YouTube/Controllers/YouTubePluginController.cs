@@ -1217,6 +1217,24 @@ public class YouTubePluginController : ControllerBase
         return Ok(new QueryResult<BaseItemDto>(dtos));
     }
 
+    private static FaserF.Jellyfin.Common.Updates.GitHubReleaseChecker? _updateChecker;
+
+    [HttpGet("UpdateStatus")]
+    public async Task<ActionResult> GetUpdateStatus(
+        [FromQuery] string channel = "stable",
+        [FromQuery] bool force = false,
+        CancellationToken cancellationToken = default)
+    {
+        var plugin = Plugin.Instance;
+        var version = plugin?.Version.ToString() ?? typeof(YouTubePluginController).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+        var cachePath = plugin is not null ? Path.Combine(plugin.DataFolderPath, "update-cache.json") : null;
+        var checker = _updateChecker ??= new FaserF.Jellyfin.Common.Updates.GitHubReleaseChecker(
+            _httpClientFactory.CreateClient(),
+            cachePath);
+        var result = await checker.CheckAsync("FaserF/youtube-jellyfin", version, channel, force, ct: cancellationToken).ConfigureAwait(false);
+        return Ok(result);
+    }
+
     private string CleanVideoId(string raw)
     {
         if (raw.StartsWith("ytm_", StringComparison.Ordinal))
