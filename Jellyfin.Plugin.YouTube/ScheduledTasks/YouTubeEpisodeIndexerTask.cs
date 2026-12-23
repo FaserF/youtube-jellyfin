@@ -11,9 +11,10 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.YouTube.ScheduledTasks;
 
 /// <summary>
-/// Post-scan library task and scheduled task that sorts YouTube series episodes chronologically by upload date.
+/// Scheduled task that sorts YouTube series episodes chronologically by upload date.
+/// Intentionally does not implement ILibraryPostScanTask to avoid DB write storms after unrelated scans.
 /// </summary>
-public class YouTubeEpisodeIndexerTask : ILibraryPostScanTask, IScheduledTask
+public class YouTubeEpisodeIndexerTask : IScheduledTask
 {
     private readonly ILibraryManager _libraryManager;
     private readonly ILogger<YouTubeEpisodeIndexerTask> _logger;
@@ -90,8 +91,11 @@ public class YouTubeEpisodeIndexerTask : ILibraryPostScanTask, IScheduledTask
         foreach (var season in seasons)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            season.IndexNumber = sindex;
-            await _libraryManager.UpdateItemAsync(season, show, ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+            if (season.IndexNumber != sindex)
+            {
+                season.IndexNumber = sindex;
+                await _libraryManager.UpdateItemAsync(season, show, ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+            }
 
             var episodes = _libraryManager.GetItemList(new InternalItemsQuery
             {
@@ -123,9 +127,12 @@ public class YouTubeEpisodeIndexerTask : ILibraryPostScanTask, IScheduledTask
             foreach (var episode in episodes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                episode.IndexNumber = eindex;
-                episode.ParentIndexNumber = sindex;
-                await _libraryManager.UpdateItemAsync(episode, season, ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+                if (episode.IndexNumber != eindex || episode.ParentIndexNumber != sindex)
+                {
+                    episode.IndexNumber = eindex;
+                    episode.ParentIndexNumber = sindex;
+                    await _libraryManager.UpdateItemAsync(episode, season, ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+                }
                 eindex++;
             }
 

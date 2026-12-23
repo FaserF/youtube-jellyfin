@@ -62,45 +62,9 @@ public class SyncYouTubeStrmTask : IScheduledTask
             return;
         }
 
-        if (directoryService == null)
-        {
-            libraryManager.QueueLibraryScan();
-            return;
-        }
-
-        var refreshed = 0;
-        foreach (var path in targetPaths.Where(p => !string.IsNullOrWhiteSpace(p) && Directory.Exists(p!)).Select(p => p!).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (libraryManager.FindByPath(path, true) is Folder folder)
-            {
-                try
-                {
-                    var opts = new MetadataRefreshOptions(directoryService)
-                    {
-                        MetadataRefreshMode = MetadataRefreshMode.Default,
-                        ImageRefreshMode = MetadataRefreshMode.Default,
-                        ReplaceAllMetadata = false
-                    };
-                    await folder.ValidateChildren(new Progress<double>(), opts, recursive: true, cancellationToken: cancellationToken).ConfigureAwait(false);
-                    refreshed++;
-                    await Task.Delay(25, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger.LogDebug(ex, "Targeted YouTube folder refresh failed for {Path}", path);
-                }
-            }
-        }
-
-        if (refreshed > 0)
-        {
-            logger.LogInformation("Completed targeted YouTube refresh across {Count} folder(s) without full global scan.", refreshed);
-        }
-        else
-        {
-            libraryManager.QueueLibraryScan();
-        }
+        using var coordinator = new FaserF.Jellyfin.Common.Library.DebouncedRefreshCoordinator(libraryManager, libraryMonitor: null, directoryService, logger);
+        coordinator.ReportChangedPaths(targetPaths);
+        await coordinator.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public static async Task<int> PerformSyncAsync(
@@ -235,11 +199,6 @@ public class SyncYouTubeStrmTask : IScheduledTask
             {
                 var upcomingDir = Path.Combine(targetDir, "07 - Geplante Streams & Live (Upcoming)", "Season 01");
                 Directory.CreateDirectory(upcomingDir);
-                for (var idx = 0; idx < upcomingVideos.Count; idx++)
-                {
-                    upcomingVideos[idx].PublishedAt = DateTime.UtcNow.Date.AddDays((idx % 7) + 1);
-                }
-
                 totalAdded += await WriteStrmVideosAsync(upcomingDir, upcomingVideos, config, cancellationToken, skipPrune).ConfigureAwait(false);
             }
         }
@@ -253,47 +212,44 @@ public class SyncYouTubeStrmTask : IScheduledTask
         var videosPerChannel = config.VideosPerSubscribedChannel > 0 ? config.VideosPerSubscribedChannel : 50;
         var channels = await client.GetSubscribedChannelsAsync(userKey, maxChannels, cancellationToken).ConfigureAwait(false);
         channels = PrioritizeChannels(channels, config.PriorityChannels, maxChannels);
-        var syncedChannelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var syncedChannelIds = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var ch in channels)
+        await FaserF.Jellyfin.Common.Concurrency.BoundedParallel.ForEachAsync(channels, maxConcurrency: 4, async (ch, ct) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            syncedChannelIds.Add(ch.ChannelId);
+            syncedChannelIds.TryAdd(ch.ChannelId, 0);
             var safeChan = SanitizeFileName(ch.Title);
             var chanDir = Path.Combine(targetDir, $"{safeChan} [YouTubeChannel-{ch.ChannelId}]");
             var seasonDir = Path.Combine(chanDir, "Season 01");
             Directory.CreateDirectory(seasonDir);
 
-            var videos = await client.GetChannelRssFeedAsync(ch.ChannelId, videosPerChannel, cancellationToken).ConfigureAwait(false);
-            totalAdded += await WriteStrmVideosAsync(seasonDir, videos, config, cancellationToken, skipPrune).ConfigureAwait(false);
-        }
+            var videos = await client.GetChannelRssFeedAsync(ch.ChannelId, videosPerChannel, ct).ConfigureAwait(false);
+            var added = await WriteStrmVideosAsync(seasonDir, videos, config, ct, skipPrune).ConfigureAwait(false);
+            Interlocked.Add(ref totalAdded, added);
+        }, cancellationToken).ConfigureAwait(false);
 
         // 2b. Also ensure any existing channel directories already on disk have their latest videos populated
         try
         {
             if (Directory.Exists(targetDir))
             {
-                foreach (var cDir in Directory.GetDirectories(targetDir, "*[YouTubeChannel-*]"))
+                var diskChannels = Directory.GetDirectories(targetDir, "*[YouTubeChannel-*]")
+                    .Select(cDir => (Dir: cDir, Match: Regex.Match(Path.GetFileName(cDir), @"\[YouTubeChannel-([^\]]+)\]")))
+                    .Where(x => x.Match.Success && !syncedChannelIds.ContainsKey(x.Match.Groups[1].Value))
+                    .ToList();
+
+                await FaserF.Jellyfin.Common.Concurrency.BoundedParallel.ForEachAsync(diskChannels, maxConcurrency: 4, async (entry, ct) =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var dirName = Path.GetFileName(cDir);
-                    var match = Regex.Match(dirName, @"\[YouTubeChannel-([^\]]+)\]");
-                    if (match.Success)
+                    var cid = entry.Match.Groups[1].Value;
+                    var seasonDir = Path.Combine(entry.Dir, "Season 01");
+                    Directory.CreateDirectory(seasonDir);
+                    var videos = await client.GetChannelRssFeedAsync(cid, videosPerChannel, ct).ConfigureAwait(false);
+                    if (videos.Count > 0)
                     {
-                        var cid = match.Groups[1].Value;
-                        if (!syncedChannelIds.Contains(cid))
-                        {
-                            var seasonDir = Path.Combine(cDir, "Season 01");
-                            Directory.CreateDirectory(seasonDir);
-                            var videos = await client.GetChannelRssFeedAsync(cid, videosPerChannel, cancellationToken).ConfigureAwait(false);
-                            if (videos.Count > 0)
-                            {
-                                totalAdded += await WriteStrmVideosAsync(seasonDir, videos, config, cancellationToken, skipPrune).ConfigureAwait(false);
-                                syncedChannelIds.Add(cid);
-                            }
-                        }
+                        var added = await WriteStrmVideosAsync(seasonDir, videos, config, ct, skipPrune).ConfigureAwait(false);
+                        Interlocked.Add(ref totalAdded, added);
+                        syncedChannelIds.TryAdd(cid, 0);
                     }
-                }
+                }, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (Exception ex)
@@ -305,20 +261,20 @@ public class SyncYouTubeStrmTask : IScheduledTask
         try
         {
             var playlists = await client.GetUserPlaylistsAsync(userKey, 20, cancellationToken).ConfigureAwait(false);
-            foreach (var pl in playlists)
+            await FaserF.Jellyfin.Common.Concurrency.BoundedParallel.ForEachAsync(playlists, maxConcurrency: 4, async (pl, ct) =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, userKey, 25, cancellationToken).ConfigureAwait(false);
+                var plVideos = await client.GetPlaylistVideosAsync(pl.PlaylistId, userKey, 25, ct).ConfigureAwait(false);
                 if (plVideos.Count == 0)
                 {
-                    continue;
+                    return;
                 }
 
                 var safePl = SanitizeFileName(pl.Title);
                 var plDir = Path.Combine(targetDir, $"Playlist - {safePl} [YouTubePlaylist-{pl.PlaylistId}]", "Season 01");
                 Directory.CreateDirectory(plDir);
-                totalAdded += await WriteStrmVideosAsync(plDir, plVideos, config, cancellationToken, skipPrune).ConfigureAwait(false);
-            }
+                var added = await WriteStrmVideosAsync(plDir, plVideos, config, ct, skipPrune).ConfigureAwait(false);
+                Interlocked.Add(ref totalAdded, added);
+            }, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -573,9 +529,8 @@ public class SyncYouTubeStrmTask : IScheduledTask
 
             var serverBaseUrl = GetStrmServerBaseUrl(config);
             var expectedUrl = $"{serverBaseUrl}/api/youtubePlugin/stream/{t.VideoId}/audio.m4a";
-            if (!File.Exists(strmPath) || !string.Equals(await File.ReadAllTextAsync(strmPath, cancellationToken).ConfigureAwait(false), expectedUrl, StringComparison.Ordinal))
+            if (await FaserF.Jellyfin.Common.IO.StrmFileWriter.WriteIfChangedAsync(strmPath, expectedUrl, logger: null, cancellationToken).ConfigureAwait(false))
             {
-                await File.WriteAllTextAsync(strmPath, expectedUrl, cancellationToken).ConfigureAwait(false);
                 added++;
             }
         }
@@ -590,7 +545,7 @@ public class SyncYouTubeStrmTask : IScheduledTask
                 }
             }
         }
-        catch
+        catch (IOException)
         {
             // Ignore cleanup errors
         }
@@ -608,6 +563,25 @@ public class SyncYouTubeStrmTask : IScheduledTask
         videos = Api.YouTubeApiClient.FilterVideos(videos, config);
         var added = 0;
         var activePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Pre-index existing .strm files by YouTube video ID once per folder (O(n) instead of O(n^2)).
+        var existingByVideoId = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(seasonDir))
+        {
+            foreach (var f in Directory.GetFiles(seasonDir, "*[YouTubeVideo-*.strm"))
+            {
+                var m = Regex.Match(Path.GetFileName(f), @"\[YouTubeVideo-([^\]]+)\]\.strm$", RegexOptions.IgnoreCase);
+                if (m.Success)
+                {
+                    var vid = m.Groups[1].Value;
+                    if (!existingByVideoId.TryGetValue(vid, out var list))
+                    {
+                        list = new List<string>(1);
+                        existingByVideoId[vid] = list;
+                    }
+                    list.Add(f);
+                }
+            }
+        }
 
         foreach (var v in videos)
         {
@@ -627,30 +601,31 @@ public class SyncYouTubeStrmTask : IScheduledTask
 
             try
             {
-                var existingSameVideo = Directory.GetFiles(seasonDir, $"*[YouTubeVideo-{v.VideoId}].strm");
-                foreach (var old in existingSameVideo)
+                if (existingByVideoId.TryGetValue(v.VideoId, out var existingSameVideo))
                 {
-                    if (!string.Equals(old, strmPath, StringComparison.OrdinalIgnoreCase))
+                    foreach (var old in existingSameVideo)
                     {
-                        File.Delete(old);
-                        var oldNfo = Path.ChangeExtension(old, ".nfo");
-                        if (File.Exists(oldNfo))
+                        if (!string.Equals(old, strmPath, StringComparison.OrdinalIgnoreCase) && File.Exists(old))
                         {
-                            File.Delete(oldNfo);
+                            File.Delete(old);
+                            var oldNfo = Path.ChangeExtension(old, ".nfo");
+                            if (File.Exists(oldNfo))
+                            {
+                                File.Delete(oldNfo);
+                            }
                         }
                     }
                 }
             }
-            catch
+            catch (IOException)
             {
                 // Ignore cleanup errors
             }
 
             var serverBaseUrl = GetStrmServerBaseUrl(config);
             var expectedUrl = $"{serverBaseUrl}/api/youtubePlugin/stream/{v.VideoId}/play";
-            if (!File.Exists(strmPath) || !string.Equals(await File.ReadAllTextAsync(strmPath, cancellationToken).ConfigureAwait(false), expectedUrl, StringComparison.Ordinal))
+            if (await FaserF.Jellyfin.Common.IO.StrmFileWriter.WriteIfChangedAsync(strmPath, expectedUrl, logger: null, cancellationToken).ConfigureAwait(false))
             {
-                await File.WriteAllTextAsync(strmPath, expectedUrl, cancellationToken).ConfigureAwait(false);
                 added++;
             }
 
@@ -855,15 +830,12 @@ public class SyncYouTubeStrmTask : IScheduledTask
         return sb.ToString();
     }
 
-    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
-    {
-        return new[]
+    public IEnumerable<TaskTriggerInfo> GetDefaultTriggers() =>
+    [
+        new TaskTriggerInfo
         {
-            new TaskTriggerInfo
-            {
-                Type = TaskTriggerInfoType.IntervalTrigger,
-                IntervalTicks = TimeSpan.FromHours(1).Ticks
-            }
-        };
-    }
+            Type = TaskTriggerInfoType.IntervalTrigger,
+            IntervalTicks = TimeSpan.FromHours(3).Ticks
+        }
+    ];
 }

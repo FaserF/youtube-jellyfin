@@ -277,7 +277,7 @@ public class SyncYouTubeTrailersTask : IScheduledTask
         logger.LogInformation("YouTube trailer sync finished: {Added} new trailers written ({Searches} live searches, cap={Cap})", totalAdded, liveSearches, maxLiveSearchesPerRun);
         if (totalAdded > 0)
         {
-            libraryManager.QueueLibraryScan();
+            logger.LogInformation("Added {Added} trailer .strm files; skipping full global library scan.", totalAdded);
         }
 
         return totalAdded;

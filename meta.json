@@ -13,6 +13,7 @@
   "autoUpdate": false,
   "imagePath": "thumb.png",
   "assemblies": [
+    "FaserF.Jellyfin.Common.dll",
     "Npgsql.dll",
     "HtmlAgilityPack.dll",
     "Jellyfin.Plugin.YouTube.dll"

@@ -200,13 +200,7 @@ public class YouTubeStartupService : IHostedService
             }
 
             const string scriptTag = "<script src=\"/api/youtubePlugin/Script\" defer></script>";
-            var html = File.ReadAllText(indexFile);
-            if (!html.Contains("/api/youtubePlugin/Script", StringComparison.OrdinalIgnoreCase))
-            {
-                var updated = html.Replace("</body>", $"{scriptTag}</body>", StringComparison.OrdinalIgnoreCase);
-                File.WriteAllText(indexFile, updated);
-                _logger.LogInformation("Injected YouTube client script into Jellyfin index.html");
-            }
+            FaserF.Jellyfin.Common.Web.WebIndexInjector.EnsureInjected(indexFile, "/api/youtubePlugin/Script", scriptTag, _logger);
         }
         catch (Exception ex)
         {
@@ -255,7 +249,7 @@ public class YouTubeStartupService : IHostedService
 
                 await _libraryManager.AddVirtualFolder("YouTube", CollectionTypeOptions.tvshows, libraryOptions, true).ConfigureAwait(false);
                 _logger.LogInformation("Created native YouTube media library pointing to {Path}", config.StrmLibraryPath);
-                _libraryManager.QueueLibraryScan();
+                await ScheduledTasks.SyncYouTubeStrmTask.QueueTargetedRefreshAsync(_libraryManager, _directoryService, _logger, new[] { config.StrmLibraryPath }, CancellationToken.None).ConfigureAwait(false);
             }
 
             EnsureLibraryArtwork("/config/data/root/default/YouTube", isMusic: false);
@@ -318,7 +312,7 @@ public class YouTubeStartupService : IHostedService
 
                 await _libraryManager.AddVirtualFolder("YouTube Music", CollectionTypeOptions.music, libraryOptions, true).ConfigureAwait(false);
                 _logger.LogInformation("Created native YouTube Music media library pointing to {Path}", config.YouTubeMusicLibraryPath);
-                _libraryManager.QueueLibraryScan();
+                await ScheduledTasks.SyncYouTubeStrmTask.QueueTargetedRefreshAsync(_libraryManager, _directoryService, _logger, new[] { config.YouTubeMusicLibraryPath }, CancellationToken.None).ConfigureAwait(false);
             }
 
             EnsureLibraryArtwork("/config/data/root/default/YouTube Music", isMusic: true);

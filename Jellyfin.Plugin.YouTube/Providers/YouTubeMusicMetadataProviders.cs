@@ -58,8 +58,10 @@ public class YouTubeAudioProvider : IRemoteMetadataProvider<Audio, SongInfo>, IH
         return Task.FromResult(result);
     }
 
+    private static readonly HttpClient SharedImageClient = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10) }) { Timeout = TimeSpan.FromSeconds(20) };
+
     public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken) =>
-        new HttpClient().GetAsync(url, cancellationToken);
+        SharedImageClient.GetAsync(url, cancellationToken);
 
     internal static string CleanFolderName(string? raw)
     {
@@ -133,8 +135,10 @@ public class YouTubeAlbumProvider : IRemoteMetadataProvider<MusicAlbum, AlbumInf
         return Task.FromResult(result);
     }
 
+    private static readonly HttpClient SharedImageClient = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10) }) { Timeout = TimeSpan.FromSeconds(20) };
+
     public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken) =>
-        new HttpClient().GetAsync(url, cancellationToken);
+        SharedImageClient.GetAsync(url, cancellationToken);
 }
 
 public class YouTubeArtistProvider : IRemoteMetadataProvider<MusicArtist, ArtistInfo>, IHasOrder
@@ -168,6 +172,8 @@ public class YouTubeArtistProvider : IRemoteMetadataProvider<MusicArtist, Artist
         return Task.FromResult(result);
     }
 
+    private static readonly HttpClient SharedImageClient = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10) }) { Timeout = TimeSpan.FromSeconds(20) };
+
     public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken) =>
-        new HttpClient().GetAsync(url, cancellationToken);
+        SharedImageClient.GetAsync(url, cancellationToken);
 }

@@ -53,6 +53,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="FaserF.Jellyfin.Common" Version="8.2.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <!-- Microsoft.Data.Sqlite is provided by the Jellyfin host (10.0.14); Npgsql is NOT in stock Jellyfin and must ship with the plugin -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" ExcludeAssets="runtime" PrivateAssets="all" />

@@ -1067,7 +1067,12 @@ public class YouTubePluginController : ControllerBase
             count += await ScheduledTasks.SyncYouTubeStrmTask.PerformPublicSyncAsync(client, Config, _logger, cancellationToken).ConfigureAwait(false);
         }
 
-        _libraryManager.QueueLibraryScan();
+        if (count > 0)
+        {
+            using var coordinator = new FaserF.Jellyfin.Common.Library.DebouncedRefreshCoordinator(_libraryManager, logger: _logger);
+            coordinator.ReportChangedPaths([Config.StrmLibraryPath, Config.YouTubeMusicLibraryPath]);
+            await coordinator.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
         _ = Task.Run(() => playlistSyncService.SyncAllAsync(CancellationToken.None));
         return Ok(new { success = true, videosSynced = count });
     }
@@ -1078,7 +1083,6 @@ public class YouTubePluginController : ControllerBase
     {
         using var client = CreateClient();
         var count = await ScheduledTasks.SyncYouTubeTrailersTask.PerformSyncAsync(client, Config, _libraryManager, _logger, cancellationToken).ConfigureAwait(false);
-        _libraryManager.QueueLibraryScan();
         return Ok(new { success = true, trailersSynced = count });
     }
 
