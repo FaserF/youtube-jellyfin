@@ -22,8 +22,11 @@ public class YouTubeUiController : ControllerBase
             "faserf-base.css" => "text/css; charset=utf-8",
             "ui-core.css" => "text/css; charset=utf-8",
             "faserf-jellyfin-ui.css" => "text/css; charset=utf-8",
+            "config-page.css" => "text/css; charset=utf-8",
             "ui-core.js" => "application/javascript; charset=utf-8",
             "jellyfin-ui.js" => "application/javascript; charset=utf-8",
+            "config-page-helpers.js" => "application/javascript; charset=utf-8",
+            "config-page.js" => "application/javascript; charset=utf-8",
             _ => null
         };
         if (contentType == null)

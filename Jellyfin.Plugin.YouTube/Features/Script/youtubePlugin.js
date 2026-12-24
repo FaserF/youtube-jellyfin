@@ -1,6 +1,91 @@
 (function () {
     "use strict";
-    console.log("[YouTube Self-Hosted YouTubeHub Hub] Client script active");
+    console.log("[YouTube Self-Hosted YouTubeHub] Client script active");
+
+    function injectStyles() {
+        if (document.getElementById("ytYouTubeHubStyles")) return;
+        var style = document.createElement("style");
+        style.id = "ytYouTubeHubStyles";
+        style.textContent = [
+            ":root {",
+            "  color-scheme: light dark;",
+            "  --yt-accent: var(--faserf-err, crimson);",
+            "  --yt-ok: var(--faserf-ok, green);",
+            "  --yt-bg: var(--faserf-bg, Canvas);",
+            "  --yt-surface: var(--faserf-surface, Canvas);",
+            "  --yt-surface-2: var(--faserf-surface-2, ButtonFace);",
+            "  --yt-text: var(--faserf-text, CanvasText);",
+            "  --yt-muted: var(--faserf-text-muted, GrayText);",
+            "  --yt-border: var(--faserf-border, color-mix(in srgb, CanvasText 22%, transparent));",
+            "  --yt-on-accent: var(--faserf-on-accent, white);",
+            "  --yt-overlay: var(--faserf-overlay, color-mix(in srgb, black 82%, transparent));",
+            "}",
+            ".yt-hub-btn {",
+            "  color: var(--yt-accent); font-weight: 700; font-size: 0.8125rem;",
+            "  padding: 6px 12px; min-height: 36px; border: 1px solid var(--yt-accent);",
+            "  border-radius: var(--faserf-radius-sm, 6px); margin-right: 8px; cursor: pointer;",
+            "  background: color-mix(in srgb, var(--yt-accent) 12%, transparent);",
+            "}",
+            ".yt-hub-modal {",
+            "  position: fixed; inset: 0; background: var(--yt-overlay); z-index: 99999;",
+            "  display: flex; flex-direction: column; padding: 20px; overflow-y: auto;",
+            "  color: var(--yt-text); font-family: var(--faserf-font-sans, system-ui, sans-serif);",
+            "  backdrop-filter: blur(8px);",
+            "}",
+            ".yt-hub-shell {",
+            "  max-width: 1160px; width: 100%; margin: 0 auto; background: var(--yt-bg);",
+            "  border: 1px solid var(--yt-border); border-radius: var(--faserf-radius-lg, 14px); padding: 20px;",
+            "}",
+            ".yt-hub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }",
+            ".yt-hub-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }",
+            ".yt-hub-title { margin: 0; color: var(--yt-accent); font-size: 1.25rem; }",
+            ".yt-hub-badge { font-size: 0.75rem; color: var(--yt-muted); background: var(--yt-surface-2); border: 1px solid var(--yt-border); padding: 4px 8px; border-radius: 4px; font-variant-numeric: tabular-nums; }",
+            ".yt-hub-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }",
+            ".yt-hub-action { background: var(--yt-surface-2); color: var(--yt-text); border: 1px solid var(--yt-border); padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8125rem; font-weight: 600; text-decoration: none; }",
+            ".yt-hub-action-primary { background: var(--yt-accent); color: var(--yt-on-accent); border-color: var(--yt-accent); }",
+            ".yt-hub-action-audio { background: var(--faserf-accent, rebeccapurple); color: var(--yt-on-accent); border-color: transparent; }",
+            ".yt-hub-panel { background: var(--yt-surface); border: 1px solid var(--yt-accent); border-radius: 8px; padding: 14px; margin-bottom: 14px; }",
+            ".yt-hub-panel[hidden] { display: none; }",
+            ".yt-hub-info { font-size: 0.8125rem; margin-bottom: 10px; }",
+            ".yt-hub-code-box { margin-top: 10px; padding: 10px; background: var(--yt-surface-2); border: 1px solid var(--yt-border); border-radius: 6px; }",
+            ".yt-hub-code-box[hidden] { display: none; }",
+            ".yt-hub-code-hint { font-size: 0.75rem; color: var(--yt-muted); }",
+            ".yt-hub-code-link { color: var(--yt-accent); font-weight: 700; }",
+            ".yt-hub-code-val { font-size: 1.25rem; font-weight: 700; letter-spacing: 3px; margin: 6px 0; font-family: var(--faserf-font-mono, monospace); font-variant-numeric: tabular-nums; }",
+            ".yt-hub-search-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: flex-end; }",
+            ".yt-hub-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; }",
+            ".yt-hub-label { font-size: 0.75rem; font-weight: 600; color: var(--yt-muted); }",
+            ".yt-hub-input { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--yt-border); background: var(--yt-surface-2); color: var(--yt-text); font-size: 0.875rem; width: 100%; box-sizing: border-box; }",
+            ".yt-hub-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }",
+            ".yt-tab { background: var(--yt-surface-2); color: var(--yt-text); border: 1px solid var(--yt-border); padding: 7px 13px; border-radius: 20px; cursor: pointer; font-size: 0.8125rem; font-weight: 600; }",
+            ".yt-tab[aria-selected='true'] { background: var(--yt-accent); color: var(--yt-on-accent); border-color: var(--yt-accent); }",
+            ".yt-hub-audio-bar { display: flex; background: var(--yt-surface); border: 1px solid var(--yt-border); border-radius: 8px; padding: 10px; margin-bottom: 14px; align-items: center; gap: 12px; flex-wrap: wrap; }",
+            ".yt-hub-audio-bar[hidden] { display: none; }",
+            ".yt-hub-audio-title { font-weight: 700; font-size: 0.8125rem; flex: 1; }",
+            ".yt-hub-audio-el { height: 34px; width: min(300px, 100%); }",
+            ".yt-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }",
+            ".yt-hub-card { background: var(--yt-surface); border-radius: 8px; overflow: hidden; border: 1px solid var(--yt-border); display: flex; flex-direction: column; }",
+            ".yt-hub-card-pad { padding: 14px; }",
+            ".yt-hub-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--yt-surface-2); }",
+            ".yt-hub-card-body { padding: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }",
+            ".yt-hub-card-title { font-weight: 700; font-size: 0.8125rem; margin-bottom: 4px; color: var(--yt-text); }",
+            ".yt-hub-card-meta { font-size: 0.75rem; color: var(--yt-muted); }",
+            ".yt-hub-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }",
+            ".yt-hub-card-btn { padding: 5px 9px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }",
+            ".yt-hub-status-ok { color: var(--yt-ok); }",
+            ".yt-hub-status-muted { color: var(--yt-muted); font-size: 0.8125rem; }",
+            ".yt-hub-btn:focus-visible, .yt-hub-action:focus-visible, .yt-hub-input:focus-visible, .yt-tab:focus-visible {",
+            "  outline: 2px solid var(--faserf-focus-ring, var(--yt-accent)); outline-offset: 2px;",
+            "}",
+            "@media (max-width: 640px) {",
+            "  .yt-hub-modal { padding: 10px; }",
+            "  .yt-hub-shell { padding: 14px; }",
+            "  .yt-hub-action, .yt-hub-input, .yt-tab, .yt-hub-card-btn { min-height: 44px; }",
+            "  .yt-hub-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }",
+            "}"
+        ].join("\n");
+        document.head.appendChild(style);
+    }
 
     function getUserId() {
         return (window.ApiClient && window.ApiClient.getCurrentUserId && window.ApiClient.getCurrentUserId()) || "";
@@ -13,9 +98,7 @@
     function authHeaders(extra) {
         var headers = Object.assign({}, extra || {});
         var token = getAccessToken();
-        if (token) {
-            headers["Authorization"] = 'MediaBrowser Token="' + token + '"';
-        }
+        if (token) headers["Authorization"] = 'MediaBrowser Token="' + token + '"';
         return headers;
     }
 
@@ -26,92 +109,116 @@
     }
 
     function esc(s) {
-        return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function injectTopSearchButton() {
         var headerRight = document.querySelector(".headerRight");
         if (!headerRight || document.getElementById("ytYouTubeHubBtn")) return;
+        injectStyles();
 
         var btn = document.createElement("button");
         btn.id = "ytYouTubeHubBtn";
         btn.type = "button";
-        btn.className = "paper-icon-button-light";
+        btn.className = "paper-icon-button-light yt-hub-btn";
         btn.title = "YouTube & YouTube Music — Self-Hosted Hub";
-        btn.style.cssText = "color:#ff3b30;font-weight:bold;font-size:13px;padding:4px 10px;border:1px solid #ff3b30;border-radius:6px;margin-right:8px;cursor:pointer;background:rgba(229,9,20,0.12);";
-        btn.textContent = "▶ YouTube";
-        btn.onclick = function () { openYouTubeHub("home"); };
+        btn.setAttribute("aria-label", "Open YouTube Hub");
+        btn.textContent = "YouTube";
+        btn.addEventListener("click", function () { openYouTubeHub("home"); });
         headerRight.insertBefore(btn, headerRight.firstChild);
     }
 
     function openYouTubeHub(initialTab) {
+        injectStyles();
         var existing = document.getElementById("ytYouTubeHubModal");
         if (existing) existing.remove();
-
+        var previousFocus = document.activeElement;
         var pollTimer = null;
         var uid = getUserId();
+
         var modal = document.createElement("div");
         modal.id = "ytYouTubeHubModal";
-        modal.style.cssText = "position:fixed;inset:0;background:rgba(10,10,12,0.96);z-index:99999;display:flex;flex-direction:column;padding:20px;overflow-y:auto;color:#fff;font-family:sans-serif;";
+        modal.className = "yt-hub-modal";
+        modal.setAttribute("role", "dialog");
+        modal.setAttribute("aria-modal", "true");
+        modal.setAttribute("aria-labelledby", "ytHubModalTitle");
         modal.innerHTML =
-            '<div style="max-width:1160px;width:100%;margin:0 auto;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">' +
-            '<div style="display:flex;align-items:center;gap:10px;"><h2 style="margin:0;color:#ff3b30;">▶ YouTube</h2><span id="ytStoreBadge" style="font-size:12px;color:#aaa;background:#1c1c1e;padding:4px 8px;border-radius:4px;">Self-Hosted</span></div>' +
-            '<div style="display:flex;gap:8px;align-items:center;">' +
-            '<button id="ytBtnLinkAccount" style="background:#27272a;color:#fff;border:1px solid #444;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px;">🔑 Account / Import</button>' +
-            '<button id="ytModalClose" style="background:#333;color:#fff;border:none;padding:7px 14px;border-radius:6px;cursor:pointer;">✕</button>' +
+            '<div class="yt-hub-shell">' +
+            '<div class="yt-hub-header">' +
+            '<div class="yt-hub-title-row"><h2 id="ytHubModalTitle" class="yt-hub-title">YouTube</h2><span id="ytStoreBadge" class="yt-hub-badge" role="status" aria-live="polite">Self-Hosted</span></div>' +
+            '<div class="yt-hub-actions">' +
+            '<button type="button" id="ytBtnLinkAccount" class="yt-hub-action" aria-expanded="false" aria-controls="ytAccountPanel">Account / Import</button>' +
+            '<button type="button" id="ytModalClose" class="yt-hub-action" aria-label="Close YouTube Hub">Close</button>' +
             '</div></div>' +
 
-            '<div id="ytAccountPanel" style="display:none;background:#18181b;border:1px solid #e50914;border-radius:8px;padding:14px;margin-bottom:14px;">' +
-            '<div id="ytAccountInfo" style="font-size:13px;margin-bottom:10px;">Lade Status...</div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-            '<button id="ytStartDeviceAuth" style="background:#e50914;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:bold;cursor:pointer;font-size:13px;">🔑 Google Account verknüpfen</button>' +
-            '<button id="ytImportGoogleBtn" style="background:#27272a;color:#fff;border:1px solid #555;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;">⬇️ Google Abos/Playlists importieren</button>' +
+            '<div id="ytAccountPanel" class="yt-hub-panel" hidden>' +
+            '<div id="ytAccountInfo" class="yt-hub-info" role="status" aria-live="polite">Loading status...</div>' +
+            '<div class="yt-hub-actions">' +
+            '<button type="button" id="ytStartDeviceAuth" class="yt-hub-action yt-hub-action-primary">Link Google Account</button>' +
+            '<button type="button" id="ytImportGoogleBtn" class="yt-hub-action">Import Google Subscriptions / Playlists</button>' +
             '</div>' +
-            '<div id="ytDeviceCodeArea" style="display:none;margin-top:10px;padding:10px;background:#111;border-radius:6px;">' +
-            '<div style="font-size:12px;color:#ccc;">Öffne <a href="https://www.google.com/device" target="_blank" style="color:#ff4d4d;font-weight:bold;">google.com/device</a> und gib den Code ein:</div>' +
-            '<div id="ytUserCodeDisplay" style="font-size:20px;font-weight:bold;letter-spacing:3px;margin:6px 0;">---</div>' +
-            '<div id="ytDevicePollStatus" style="font-size:12px;color:#aaa;">Warte auf Bestätigung...</div>' +
+            '<div id="ytDeviceCodeArea" class="yt-hub-code-box" hidden aria-live="polite">' +
+            '<div class="yt-hub-code-hint">Open <a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer" class="yt-hub-code-link">google.com/device</a> and enter the code:</div>' +
+            '<div id="ytUserCodeDisplay" class="yt-hub-code-val">---</div>' +
+            '<div id="ytDevicePollStatus" class="yt-hub-code-hint" role="status">Waiting for confirmation...</div>' +
             '</div></div>' +
 
-            '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">' +
-            '<input id="ytSearchInput" type="text" placeholder="Suche Videos, Kanäle, Playlists oder füge YouTube-Link ein..." style="flex:1;min-width:240px;padding:10px 14px;border-radius:8px;border:1px solid #333;background:#18181b;color:#fff;font-size:14px;" />' +
-            '<button id="ytSearchGo" style="background:#e50914;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:bold;cursor:pointer;">Suchen / Öffnen</button>' +
+            '<div class="yt-hub-search-row">' +
+            '<div class="yt-hub-field"><label class="yt-hub-label" for="ytSearchInput">Search or paste YouTube URL</label>' +
+            '<input id="ytSearchInput" class="yt-hub-input" type="text" placeholder="Search videos, channels, playlists, or paste a YouTube link..." /></div>' +
+            '<button type="button" id="ytSearchGo" class="yt-hub-action yt-hub-action-primary">Search / Open</button>' +
             '</div>' +
 
-            '<div id="ytNavTabs" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">' +
-            '<button data-tab="home" class="yt-tab" style="background:#e50914;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">🏠 Home</button>' +
-            '<button data-tab="subscriptions" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">📺 Abos</button>' +
-            '<button data-tab="watch-later" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">⏱️ Später</button>' +
-            '<button data-tab="liked" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">👍 Liked</button>' +
-            '<button data-tab="playlists" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">📁 Playlists</button>' +
-            '<button data-tab="history" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">🕒 Verlauf</button>' +
-            '<button data-tab="trending" class="yt-tab" style="background:#27272a;color:#fff;border:none;padding:7px 13px;border-radius:20px;cursor:pointer;font-size:13px;">🔥 Trends</button>' +
+            '<div id="ytNavTabs" class="yt-hub-tabs" role="tablist" aria-label="YouTube feeds">' +
+            '<button type="button" role="tab" aria-selected="true" data-tab="home" class="yt-tab">Home</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="subscriptions" class="yt-tab">Subscriptions</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="watch-later" class="yt-tab">Watch Later</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="liked" class="yt-tab">Liked</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="playlists" class="yt-tab">Playlists</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="history" class="yt-tab">History</button>' +
+            '<button type="button" role="tab" aria-selected="false" data-tab="trending" class="yt-tab">Trending</button>' +
             '</div>' +
 
-            '<div id="ytAudioPlayerBar" style="display:none;background:#18181b;border:1px solid #333;border-radius:8px;padding:10px;margin-bottom:14px;align-items:center;gap:12px;">' +
-            '<div id="ytAudioNowPlaying" style="font-weight:bold;font-size:13px;flex:1;">🎵 Audio</div>' +
-            '<audio id="ytAudioElement" controls autoplay style="height:34px;width:300px;"></audio>' +
+            '<div id="ytAudioPlayerBar" class="yt-hub-audio-bar" hidden>' +
+            '<div id="ytAudioNowPlaying" class="yt-hub-audio-title">Audio</div>' +
+            '<audio id="ytAudioElement" class="yt-hub-audio-el" controls autoplay></audio>' +
             '</div>' +
-            '<div id="ytSearchResults" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;"></div>' +
+            '<div id="ytSearchResults" class="yt-hub-grid" aria-live="polite"></div>' +
             '</div>';
 
         document.body.appendChild(modal);
-        document.getElementById("ytModalClose").onclick = function () {
+
+        function closeModal() {
             if (pollTimer) clearInterval(pollTimer);
+            document.removeEventListener("keydown", onKeyDown);
             modal.remove();
-        };
+            if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
+        }
+
+        function onKeyDown(e) {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                closeModal();
+            }
+        }
+
+        document.addEventListener("keydown", onKeyDown);
+        modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+        document.getElementById("ytModalClose").addEventListener("click", closeModal);
 
         authFetch("/api/youtubePlugin/selfhosted/status?userId=" + encodeURIComponent(uid))
             .then(function (r) { return r.json(); })
             .then(function (s) {
                 var b = document.getElementById("ytStoreBadge");
-                if (b) b.textContent = "Self-Hosted (" + s.backend + " • " + s.subscriptions + " Abos • " + s.likes + " Likes)";
-            }).catch(function () {});
+                if (b) b.textContent = "Self-Hosted (" + s.backend + " • " + s.subscriptions + " Subs • " + s.likes + " Likes)";
+            }).catch(function () { /* ignore badge error */ });
 
-        document.getElementById("ytBtnLinkAccount").onclick = async function () {
-            var panel = document.getElementById("ytAccountPanel");
-            panel.style.display = panel.style.display === "none" ? "block" : "none";
+        var accountBtn = document.getElementById("ytBtnLinkAccount");
+        var accountPanel = document.getElementById("ytAccountPanel");
+        accountBtn.addEventListener("click", async function () {
+            var nextHidden = !accountPanel.hidden;
+            accountPanel.hidden = nextHidden;
+            accountBtn.setAttribute("aria-expanded", String(!nextHidden));
             try {
                 var r = await authFetch("/api/youtubePlugin/users");
                 var d = await r.json();
@@ -120,28 +227,28 @@
                 });
                 var infoEl = document.getElementById("ytAccountInfo");
                 infoEl.innerHTML = me && me.isLinked
-                    ? '👤 <strong>' + esc(me.username) + '</strong> — <span style="color:#4cd964;">✅ Google verknüpft (' + esc(me.linkedAccount) + ')</span>'
-                    : '👤 <strong>' + esc(me ? me.username : uid) + '</strong> — <span style="color:#aaa;">Self-Hosted Modus aktiv (kein Google-Login nötig)</span>';
-            } catch (e) {}
-        };
+                    ? '<strong>' + esc(me.username) + '</strong> — <span class="yt-hub-status-ok">Google linked (' + esc(me.linkedAccount) + ')</span>'
+                    : '<strong>' + esc(me ? me.username : uid) + '</strong> — <span class="yt-hub-status-muted">Self-Hosted mode active (no Google login required)</span>';
+            } catch (e) { /* ignore transient error */ }
+        });
 
-        document.getElementById("ytImportGoogleBtn").onclick = async function () {
+        document.getElementById("ytImportGoogleBtn").addEventListener("click", async function () {
             var btn = document.getElementById("ytImportGoogleBtn");
-            btn.textContent = "Importiere...";
+            btn.textContent = "Importing...";
             try {
                 var r = await authFetch("/api/youtubePlugin/google/import?userId=" + encodeURIComponent(uid), { method: "POST" });
                 var d = await r.json();
-                btn.textContent = "✅ " + d.subscriptions + " Abos, " + d.playlists + " Playlists, " + d.likes + " Likes";
+                btn.textContent = d.subscriptions + " Subs, " + d.playlists + " Playlists, " + d.likes + " Likes";
             } catch (e) {
-                btn.textContent = "❌ Import fehlgeschlagen";
+                btn.textContent = "Import failed";
             }
-        };
+        });
 
-        document.getElementById("ytStartDeviceAuth").onclick = async function () {
+        document.getElementById("ytStartDeviceAuth").addEventListener("click", async function () {
             if (pollTimer) clearInterval(pollTimer);
             var r = await authFetch("/api/youtubePlugin/auth/device-code", { method: "POST" });
             var data = await r.json();
-            document.getElementById("ytDeviceCodeArea").style.display = "block";
+            document.getElementById("ytDeviceCodeArea").hidden = false;
             document.getElementById("ytUserCodeDisplay").textContent = data.user_code || "ERROR";
             if (data.device_code) {
                 pollTimer = setInterval(async function () {
@@ -150,33 +257,34 @@
                         var pd = await pr.json();
                         if (pd.success) {
                             clearInterval(pollTimer);
-                            document.getElementById("ytDevicePollStatus").style.color = "#4cd964";
-                            document.getElementById("ytDevicePollStatus").textContent = "✅ Verknüpft mit " + pd.accountName;
+                            var st = document.getElementById("ytDevicePollStatus");
+                            st.className = "yt-hub-code-hint yt-hub-status-ok";
+                            st.textContent = "Linked to " + pd.accountName;
                         }
-                    } catch (e) {}
+                    } catch (e) { /* ignore poll retry */ }
                 }, (data.interval || 5) * 1000);
             }
-        };
+        });
 
         function renderVideos(items) {
             var c = document.getElementById("ytSearchResults");
             if (!items || items.length === 0) {
-                c.innerHTML = '<div style="color:#888;">Keine Einträge gefunden.</div>';
+                c.innerHTML = '<div class="yt-hub-status-muted">No entries found.</div>';
                 return;
             }
             c.innerHTML = items.map(function (v) {
-                var thumb = v.ThumbnailUrl || ("https://i.ytimg.com/vi/" + v.VideoId + "/hqdefault.jpg");
-                return '<div style="background:#18181b;border-radius:8px;overflow:hidden;border:1px solid #2c2c2e;display:flex;flex-direction:column;">' +
-                    '<img src="' + esc(thumb) + '" style="width:100%;aspect-ratio:16/9;object-fit:cover;" />' +
-                    '<div style="padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;">' +
-                    '<div><div style="font-weight:bold;font-size:13px;margin-bottom:4px;">' + esc(v.Title) + '</div>' +
-                    '<div style="font-size:12px;color:#aaa;">' + esc(v.ChannelTitle || "") + '</div></div>' +
-                    '<div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap;">' +
-                    '<a href="/api/youtubePlugin/open?url=' + encodeURIComponent("https://youtube.com/watch?v=" + v.VideoId) + '&redirect=true" style="background:#e50914;color:#fff;text-decoration:none;padding:5px 9px;border-radius:4px;font-size:12px;font-weight:bold;">▶ Play</a>' +
-                    '<button data-audio="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" style="background:#7e22ce;color:#fff;border:none;padding:5px 8px;border-radius:4px;font-size:12px;cursor:pointer;">🎵</button>' +
-                    '<button data-like="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" data-chan="' + esc(v.ChannelTitle || "") + '" style="background:#27272a;color:#fff;border:none;padding:5px 8px;border-radius:4px;font-size:12px;cursor:pointer;">👍</button>' +
-                    '<button data-wl="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" data-chan="' + esc(v.ChannelTitle || "") + '" style="background:#27272a;color:#fff;border:none;padding:5px 8px;border-radius:4px;font-size:12px;cursor:pointer;">⏱️</button>' +
-                    (v.ChannelId ? '<button data-sub="' + esc(v.ChannelId) + '" data-chantitle="' + esc(v.ChannelTitle || "") + '" style="background:#27272a;color:#fff;border:none;padding:5px 8px;border-radius:4px;font-size:12px;cursor:pointer;">🔔 Abo</button>' : '') +
+                var thumb = v.ThumbnailUrl || ("https://i.ytimg.com/vi/" + encodeURIComponent(v.VideoId) + "/hqdefault.jpg");
+                return '<div class="yt-hub-card">' +
+                    '<img src="' + esc(thumb) + '" alt="' + esc(v.Title || "Video thumbnail") + '" class="yt-hub-thumb" />' +
+                    '<div class="yt-hub-card-body">' +
+                    '<div><div class="yt-hub-card-title">' + esc(v.Title) + '</div>' +
+                    '<div class="yt-hub-card-meta">' + esc(v.ChannelTitle || "") + '</div></div>' +
+                    '<div class="yt-hub-card-actions">' +
+                    '<a href="/api/youtubePlugin/open?url=' + encodeURIComponent("https://youtube.com/watch?v=" + v.VideoId) + '&redirect=true" class="yt-hub-action yt-hub-action-primary yt-hub-card-btn">Play</a>' +
+                    '<button type="button" class="yt-hub-action yt-hub-action-audio yt-hub-card-btn" data-audio="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" aria-label="Play audio only">Audio</button>' +
+                    '<button type="button" class="yt-hub-action yt-hub-card-btn" data-like="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" data-chan="' + esc(v.ChannelTitle || "") + '" aria-label="Like video">Like</button>' +
+                    '<button type="button" class="yt-hub-action yt-hub-card-btn" data-wl="' + esc(v.VideoId) + '" data-title="' + esc(v.Title) + '" data-chan="' + esc(v.ChannelTitle || "") + '" aria-label="Add to Watch Later">Later</button>' +
+                    (v.ChannelId ? '<button type="button" class="yt-hub-action yt-hub-card-btn" data-sub="' + esc(v.ChannelId) + '" data-chantitle="' + esc(v.ChannelTitle || "") + '" aria-label="Subscribe to channel">Sub</button>' : '') +
                     '</div></div></div>';
             }).join("");
             wireCardActions(c);
@@ -184,48 +292,48 @@
 
         function wireCardActions(c) {
             c.querySelectorAll("button[data-audio]").forEach(function (b) {
-                b.onclick = function () {
-                    document.getElementById("ytAudioPlayerBar").style.display = "flex";
-                    document.getElementById("ytAudioNowPlaying").textContent = "🎵 " + b.getAttribute("data-title");
+                b.addEventListener("click", function () {
+                    document.getElementById("ytAudioPlayerBar").hidden = false;
+                    document.getElementById("ytAudioNowPlaying").textContent = "Playing: " + b.getAttribute("data-title");
                     var el = document.getElementById("ytAudioElement");
                     var token = getAccessToken();
                     el.src = "/api/youtubePlugin/stream/" + encodeURIComponent(b.getAttribute("data-audio")) + "/audio.m4a" + (token ? "?api_key=" + encodeURIComponent(token) : "");
                     el.play();
-                };
+                });
             });
             c.querySelectorAll("button[data-like]").forEach(function (b) {
-                b.onclick = async function () {
+                b.addEventListener("click", async function () {
                     await authFetch("/api/youtubePlugin/likes/" + encodeURIComponent(b.getAttribute("data-like")) + "?liked=true&title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
-                    b.textContent = "❤️";
-                };
+                    b.textContent = "Liked";
+                });
             });
             c.querySelectorAll("button[data-wl]").forEach(function (b) {
-                b.onclick = async function () {
+                b.addEventListener("click", async function () {
                     await authFetch("/api/youtubePlugin/playlists/WL/items/" + encodeURIComponent(b.getAttribute("data-wl")) + "?title=" + encodeURIComponent(b.getAttribute("data-title")) + "&channelTitle=" + encodeURIComponent(b.getAttribute("data-chan")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
-                    b.textContent = "✅";
-                };
+                    b.textContent = "Saved";
+                });
             });
             c.querySelectorAll("button[data-sub]").forEach(function (b) {
-                b.onclick = async function () {
+                b.addEventListener("click", async function () {
                     await authFetch("/api/youtubePlugin/subscriptions/" + encodeURIComponent(b.getAttribute("data-sub")) + "?title=" + encodeURIComponent(b.getAttribute("data-chantitle")) + "&userId=" + encodeURIComponent(uid), { method: "POST" });
-                    b.textContent = "🔔 Abonniert";
-                };
+                    b.textContent = "Subbed";
+                });
             });
         }
 
         async function loadTab(tab) {
-            document.querySelectorAll(".yt-tab").forEach(function (t) {
-                t.style.background = t.getAttribute("data-tab") === tab ? "#e50914" : "#27272a";
+            modal.querySelectorAll(".yt-tab").forEach(function (t) {
+                t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === tab));
             });
             var c = document.getElementById("ytSearchResults");
-            c.innerHTML = '<div style="color:#aaa;">Lade ' + esc(tab) + '...</div>';
+            c.innerHTML = '<div class="yt-hub-status-muted">Loading ' + esc(tab) + '...</div>';
 
             if (tab === "playlists") {
                 var pr = await authFetch("/api/youtubePlugin/playlists?userId=" + encodeURIComponent(uid));
                 var pd = await pr.json();
                 var pls = pd.playlists || [];
-                c.innerHTML = pls.length === 0 ? '<div style="color:#888;">Keine Playlists vorhanden.</div>' : pls.map(function (p) {
-                    return '<div style="background:#18181b;border:1px solid #333;border-radius:8px;padding:14px;"><strong>📁 ' + esc(p.title) + '</strong><div style="font-size:12px;color:#aaa;margin-top:4px;">' + p.itemCount + ' Videos</div></div>';
+                c.innerHTML = pls.length === 0 ? '<div class="yt-hub-status-muted">No playlists found.</div>' : pls.map(function (p) {
+                    return '<div class="yt-hub-card yt-hub-card-pad"><strong>' + esc(p.title) + '</strong><div class="yt-hub-card-meta">' + esc(String(p.itemCount)) + ' videos</div></div>';
                 }).join("");
                 return;
             }
@@ -240,23 +348,23 @@
             if (!q) return;
             var c = document.getElementById("ytSearchResults");
             if (q.indexOf("http") === 0 || q.indexOf("youtu.be") !== -1 || q.indexOf("youtube.com") !== -1 || q.indexOf("@") === 0) {
-                c.innerHTML = '<div style="color:#aaa;">Öffne YouTube-Link...</div>';
+                c.innerHTML = '<div class="yt-hub-status-muted">Opening YouTube link...</div>';
                 var or = await authFetch("/api/youtubePlugin/open?url=" + encodeURIComponent(q));
                 var od = await or.json();
                 if (od.kind === "video" && od.item) { renderVideos([od.item]); return; }
                 if (od.videos) { renderVideos(od.videos); return; }
             }
-            c.innerHTML = '<div style="color:#aaa;">Suche auf YouTube...</div>';
+            c.innerHTML = '<div class="yt-hub-status-muted">Searching YouTube...</div>';
             var r = await authFetch("/api/youtubePlugin/search/all?q=" + encodeURIComponent(q));
             var d = await r.json();
             renderVideos(d.videos || []);
         }
 
-        document.querySelectorAll(".yt-tab").forEach(function (t) {
-            t.onclick = function () { loadTab(t.getAttribute("data-tab")); };
+        modal.querySelectorAll(".yt-tab").forEach(function (t) {
+            t.addEventListener("click", function () { loadTab(t.getAttribute("data-tab")); });
         });
-        document.getElementById("ytSearchGo").onclick = runSearchOrOpen;
-        document.getElementById("ytSearchInput").onkeydown = function (e) { if (e.key === "Enter") runSearchOrOpen(); };
+        document.getElementById("ytSearchGo").addEventListener("click", runSearchOrOpen);
+        document.getElementById("ytSearchInput").addEventListener("keydown", function (e) { if (e.key === "Enter") runSearchOrOpen(); });
 
         loadTab(initialTab || "home");
     }

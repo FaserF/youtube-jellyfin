@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en" data-faserf-eco="jellyfin" data-faserf-theme="auto">
-
 <head>
     <meta charset="utf-8">
     <title>YouTube</title>
@@ -9,155 +8,118 @@
     <link rel="stylesheet" href="/YouTube/ui/faserf-base.css">
     <link rel="stylesheet" href="/YouTube/ui/ui-core.css">
     <link rel="stylesheet" href="/YouTube/ui/faserf-jellyfin-ui.css">
-    <script src="/YouTube/ui/ui-core.js"></script>
+    <link rel="stylesheet" href="/YouTube/ui/config-page.css">
+    <script type="module" src="/YouTube/ui/ui-core.js"></script>
     <script src="/YouTube/ui/jellyfin-ui.js"></script>
 </head>
-
 <body>
-    <div id="YouTubeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
-        data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <div id="YouTubeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage fj-shell" data-require="emby-input,emby-button,emby-select,emby-checkbox">
         <div data-role="content">
             <div class="content-primary">
                 <form id="YouTubeConfigForm">
-                    <!-- Quick-Setup Wizard -->
                     <div class="verticalSection">
-                        <h2 class="sectionTitle">🚀 YouTube Quick-Setup Wizard</h2>
-                        <p style="color:#ccc;">Follow these steps to connect your YouTube account and enable ad-free streaming. Advanced options are collapsed below.</p>
+                        <h2 class="sectionTitle">YouTube Quick-Setup Wizard</h2>
+                        <p class="yt-subtitle">Follow these steps to connect your YouTube account and enable ad-free streaming. Advanced options are collapsed below.</p>
 
-                        <!-- Live Readiness Checklist -->
-                        <div style="background:#18181b;border:1px solid #333;border-radius:8px;padding:14px;margin-bottom:16px;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-                                <strong style="font-size:14px;">🩺 Live Readiness Checklist</strong>
-                                <button is="emby-button" type="button" id="btnRefreshDiag" class="raised" style="padding:4px 10px;font-size:12px;">
-                                    <span>🔄 Refresh Status</span>
+                        <div class="yt-card">
+                            <div class="yt-card-head">
+                                <strong class="yt-card-heading">Live Readiness Checklist</strong>
+                                <button is="emby-button" type="button" id="btnRefreshDiag" class="raised yt-btn-sm">
+                                    <span>Refresh Status</span>
                                 </button>
                             </div>
-                            <div id="ytDiagBadges" style="display:flex;flex-wrap:wrap;gap:8px;font-size:13px;">Checking plugin status...</div>
+                            <div id="ytDiagBadges" class="yt-badges" role="status" aria-live="polite">Checking plugin status...</div>
                         </div>
 
-                        <!-- Per-User Library Info -->
-                        <div id="ytUserLibraryInfo" style="background:#1a1a1d;border:1px solid #2e2e32;border-radius:8px;padding:12px;margin-bottom:16px;font-size:13px;display:none;">
-                            <strong>📂 Your Personal YouTube Library Path:</strong>
-                            <span id="ytUserLibraryPath" style="margin-left:8px;color:#a0cfff;font-family:monospace;"></span>
-                            <div id="ytUserLibraryNote" style="margin-top:4px;color:#888;"></div>
+                        <div id="ytUserLibraryInfo" class="yt-user-lib-info" hidden>
+                            <strong>Your Personal YouTube Library Path:</strong>
+                            <span id="ytUserLibraryPath" class="yt-mono-path"></span>
+                            <div id="ytUserLibraryNote" class="yt-muted-note"></div>
                         </div>
 
-                        <!-- Step 1: OAuth & Account Linking -->
-                        <div style="background:#18181b;border:1px solid #e50914;border-radius:8px;padding:16px;margin-bottom:16px;">
-                            <h3 style="margin-top:0;color:#ff4d4d;">Step 1 — Link YouTube Account (TV Device Code)</h3>
-                            <p style="font-size:13px;color:#aaa;margin-top:0;">
+                        <div class="yt-card yt-card-accent">
+                            <h3 class="yt-step-title-accent">Step 1 — Link YouTube Account (TV Device Code)</h3>
+                            <p class="yt-card-desc">
                                 Create a Google Cloud OAuth 2.0 Client (type: <strong>TVs and Limited Input devices</strong>) and enter the credentials below, or leave blank if configured via environment variables.
                             </p>
-                            <div style="display:flex;gap:12px;flex-wrap:wrap;">
-                                <div class="inputContainer" style="flex:1;min-width:220px;">
+                            <div class="yt-row">
+                                <div class="inputContainer yt-field-flex">
                                     <label class="inputLabel" for="txtOAuthClientId">OAuth Client ID</label>
                                     <input id="txtOAuthClientId" type="text" is="emby-input" placeholder="xxxx.apps.googleusercontent.com" />
                                 </div>
-                                <div class="inputContainer" style="flex:1;min-width:220px;">
+                                <div class="inputContainer yt-field-flex">
                                     <label class="inputLabel" for="txtOAuthClientSecret">OAuth Client Secret</label>
                                     <input id="txtOAuthClientSecret" type="password" is="emby-input" placeholder="GOCSPX-..." />
                                 </div>
                             </div>
-                            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
-                                <div class="inputContainer" style="flex:1;min-width:220px;margin-bottom:0;">
+                            <div class="yt-row yt-row-end">
+                                <div class="inputContainer yt-field-flex yt-field-flush">
                                     <label class="inputLabel" for="selectJellyfinUser">Jellyfin User to Link</label>
                                     <select is="emby-select" id="selectJellyfinUser" class="emby-select-withcolor emby-select"></select>
                                 </div>
-                                <button is="emby-button" type="button" id="btnGenerateTvCode" class="raised button-submit" style="background:#e50914;color:#fff;">
-                                    <span>🔑 Generate TV Activation Code</span>
+                                <button is="emby-button" type="button" id="btnGenerateTvCode" class="raised button-submit yt-btn-danger">
+                                    <span>Generate TV Activation Code</span>
                                 </button>
                             </div>
-                            <div id="tvCodeDisplayArea" style="display:none;margin-top:14px;padding:12px;background:#111;border-radius:6px;">
-                                <div style="font-size:13px;color:#ccc;">Open <a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer" style="color:#ff4d4d;font-weight:bold;">https://www.google.com/device</a> (or <a href="https://www.youtube.com/tv/activate" target="_blank" rel="noopener noreferrer" style="color:#ff4d4d;">youtube.com/tv/activate</a>) and enter:</div>
-                                <div style="font-size:24px;font-weight:bold;letter-spacing:3px;color:#fff;margin:8px 0;" id="tvUserCodeText">---</div>
-                                <div style="font-size:13px;color:#aaa;" id="tvCodeStatusText">Waiting for activation in browser...</div>
+                            <div id="tvCodeDisplayArea" class="yt-code-box" hidden aria-live="polite">
+                                <div class="yt-code-hint">Open <a href="https://www.google.com/device" target="_blank" rel="noopener noreferrer" class="yt-code-link">https://www.google.com/device</a> (or <a href="https://www.youtube.com/tv/activate" target="_blank" rel="noopener noreferrer" class="yt-code-link">youtube.com/tv/activate</a>) and enter:</div>
+                                <div class="yt-user-code" id="tvUserCodeText">---</div>
+                                <div class="yt-code-status" id="tvCodeStatusText" role="status">Waiting for activation in browser...</div>
                             </div>
-                            <div style="margin-top:16px;padding-top:12px;border-top:1px solid #2a2a2a;">
-                                <strong style="font-size:13px;">👤 Linked Jellyfin Users</strong>
-                                <div id="linkedUsersTable" style="margin-top:8px;">Loading users...</div>
+                            <div class="yt-users-section">
+                                <strong class="yt-card-heading-sm">Linked Jellyfin Users</strong>
+                                <div id="linkedUsersTable" class="yt-mt-sm" aria-live="polite">Loading users...</div>
                             </div>
                         </div>
 
-                        <!-- Step 2: Library, Server URL & Sync -->
-                        <div style="background:#18181b;border:1px solid #333;border-radius:8px;padding:16px;margin-bottom:20px;">
-                            <h3 style="margin-top:0;">Step 2 — Library &amp; Instant Sync</h3>
+                        <div class="yt-card">
+                            <h3 class="yt-step-title">Step 2 — Library &amp; Instant Sync</h3>
                             <div class="checkboxContainer checkboxContainer-withDescription">
                                 <label class="emby-checkbox-label">
                                     <input id="chkEnableYouTubeLibrary" type="checkbox" is="emby-checkbox" />
                                     <span>Enable Native YouTube Video Library &amp; Automatic .strm Sync</span>
                                 </label>
                             </div>
-                            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-                                <div class="inputContainer" style="flex:1;min-width:240px;margin-bottom:0;">
-                                    <label class="inputLabel" for="txtPublicServerUrl">Public / LAN Jellyfin URL (for .strm playback on external clients)</label>
-                                    <input id="txtPublicServerUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com or http://192.168.1.10:8096" />
+                            <div class="yt-row yt-row-end">
+                                <div class="inputContainer yt-field-wide">
+                                    <label class="inputLabel" for="txtPublicServerUrl">Public / LAN Jellyfin URL (for .strm playback)</label>
+                                    <input id="txtPublicServerUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
                                 </div>
-                                <button is="emby-button" type="button" id="btnUseCurrentOrigin" class="raised" style="background:#27272a;color:#fff;border:1px solid #444;">
-                                    <span>🌐 Use Current Browser URL</span>
+                                <button is="emby-button" type="button" id="btnUseCurrentOrigin" class="raised yt-btn-secondary">
+                                    <span>Use Current Browser URL</span>
                                 </button>
                             </div>
-                            <div style="display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap;">
-                                <button is="emby-button" type="button" id="btnSyncLibraryNow" class="raised button-submit" style="background:#2563eb;color:#fff;">
-                                    <span>⚡ Sync Library Now</span>
+                            <div class="yt-row yt-row-center yt-row-actions">
+                                <button is="emby-button" type="button" id="btnSyncLibraryNow" class="raised button-submit yt-btn-primary">
+                                    <span>Sync Library Now</span>
                                 </button>
-                                <span id="ytSyncNowStatus" style="font-size:13px;color:#ccc;"></span>
+                                <span id="ytSyncNowStatus" class="yt-sync-status" role="status" aria-live="polite"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Collapsible Advanced Settings -->
-                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
-                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">⚙️ Advanced: Playback, yt-dlp, SponsorBlock &amp; Cache</summary>
-                        <div style="margin-top:14px;">
+                    <details class="yt-details">
+                        <summary>Advanced: Playback, yt-dlp, SponsorBlock &amp; Cache</summary>
+                        <div class="yt-details-body">
                             <div class="inputContainer">
                                 <label class="inputLabel" for="txtYtDlpPath">yt-dlp Binary Path</label>
                                 <input id="txtYtDlpPath" type="text" is="emby-input" />
                                 <div class="fieldDescription">Path inside container (e.g. <code>/config/bin/yt-dlp</code>).</div>
                             </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkAutoDetectYtDlp" type="checkbox" is="emby-checkbox" /><span>Auto-Detect yt-dlp Binary</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnablePrefetch" type="checkbox" is="emby-checkbox" /><span>Enable Speculative Stream Prefetching</span></label>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtCacheTtl">Stream Manifest Cache Lifetime (Hours)</label>
-                                <input id="txtCacheTtl" type="number" min="1" max="24" is="emby-input" />
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableStreamingChannel" type="checkbox" is="emby-checkbox" /><span>Enable YouTube Channel in Jellyfin</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnablePublicFallback" type="checkbox" is="emby-checkbox" /><span>Enable Public / Anonymous Mode for Unlinked Users</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableSponsorBlock" type="checkbox" is="emby-checkbox" /><span>Enable SponsorBlock Server-Side Auto-Skip</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableDeArrow" type="checkbox" is="emby-checkbox" /><span>Enable DeArrow Anti-Clickbait Titles &amp; Thumbnails</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkDeArrowPreserveOriginal" type="checkbox" is="emby-checkbox" /><span>Preserve Original Title in OriginalTitle Field</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableMostReplayed" type="checkbox" is="emby-checkbox" /><span>Add "Most Replayed" &amp; Highlight Timeline Chapters</span></label>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtSponsorBlockCategories">SponsorBlock Categories</label>
-                                <input id="txtSponsorBlockCategories" type="text" is="emby-input" />
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableRyd" type="checkbox" is="emby-checkbox" /><span>Enable ReturnYouTubeDislike Stats</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkEnableFavLike" type="checkbox" is="emby-checkbox" /><span>Sync Jellyfin Favorite (♥️) to YouTube Like</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkHideFromContinueWatching" type="checkbox" is="emby-checkbox" /><span>Hide YouTube from Continue Watching</span></label>
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkHideFromNextUp" type="checkbox" is="emby-checkbox" /><span>Hide YouTube from Next Up</span></label>
-                            </div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkAutoDetectYtDlp" type="checkbox" is="emby-checkbox" /><span>Auto-Detect yt-dlp Binary</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePrefetch" type="checkbox" is="emby-checkbox" /><span>Enable Speculative Stream Prefetching</span></label></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtCacheTtl">Stream Manifest Cache Lifetime (Hours)</label><input id="txtCacheTtl" type="number" min="1" max="24" is="emby-input" /></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableStreamingChannel" type="checkbox" is="emby-checkbox" /><span>Enable YouTube Channel in Jellyfin</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePublicFallback" type="checkbox" is="emby-checkbox" /><span>Enable Public / Anonymous Mode for Unlinked Users</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableSponsorBlock" type="checkbox" is="emby-checkbox" /><span>Enable SponsorBlock Server-Side Auto-Skip</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableDeArrow" type="checkbox" is="emby-checkbox" /><span>Enable DeArrow Anti-Clickbait Titles &amp; Thumbnails</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkDeArrowPreserveOriginal" type="checkbox" is="emby-checkbox" /><span>Preserve Original Title in OriginalTitle Field</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableMostReplayed" type="checkbox" is="emby-checkbox" /><span>Add "Most Replayed" &amp; Highlight Timeline Chapters</span></label></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtSponsorBlockCategories">SponsorBlock Categories</label><input id="txtSponsorBlockCategories" type="text" is="emby-input" /></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableRyd" type="checkbox" is="emby-checkbox" /><span>Enable ReturnYouTubeDislike Stats</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableFavLike" type="checkbox" is="emby-checkbox" /><span>Sync Jellyfin Favorite to YouTube Like</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkHideFromContinueWatching" type="checkbox" is="emby-checkbox" /><span>Hide YouTube from Continue Watching</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkHideFromNextUp" type="checkbox" is="emby-checkbox" /><span>Hide YouTube from Next Up</span></label></div>
                             <div class="inputContainer">
                                 <label class="inputLabel" for="selectMaxRes">Preferred Maximum Resolution</label>
                                 <select is="emby-select" id="selectMaxRes" class="emby-select-withcolor emby-select">
@@ -167,61 +129,28 @@
                                     <option value="720">HD (720p)</option>
                                 </select>
                             </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtProxyUrl">SOCKS5 / HTTP Proxy URL</label>
-                                <input id="txtProxyUrl" type="text" is="emby-input" />
-                            </div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtProxyUrl">SOCKS5 / HTTP Proxy URL</label><input id="txtProxyUrl" type="text" is="emby-input" /></div>
                         </div>
                     </details>
 
-                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
-                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">📁 Advanced: Library Sync, Limits, Language &amp; Primary User</summary>
-                        <div style="margin-top:14px;">
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtStrmPath">YouTube .strm Library Path</label>
-                                <input id="txtStrmPath" type="text" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtMaxSubscribedChannels">Max Subscribed Channels (0 = Unlimited)</label>
-                                <input id="txtMaxSubscribedChannels" type="number" min="0" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtVideosPerChannel">Videos per Subscribed Channel</label>
-                                <input id="txtVideosPerChannel" type="number" min="1" max="100" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtMaxWatchLaterVideos">Max Watch Later Videos (0 = Unlimited)</label>
-                                <input id="txtMaxWatchLaterVideos" type="number" min="0" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtPriorityChannels">Priority / Favorite Channels (comma-separated names or UC... IDs)</label>
-                                <input id="txtPriorityChannels" type="text" is="emby-input" />
-                            </div>
-                            <div class="checkboxContainer">
-                                <label class="emby-checkbox-label"><input id="chkHideShorts" type="checkbox" is="emby-checkbox" /><span>Hide YouTube Shorts (&le; 60s / #shorts)</span></label>
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtBlockedChannels">Blocked Channels (comma-separated names or UC... IDs)</label>
-                                <input id="txtBlockedChannels" type="text" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtPrimaryUser">Primary Jellyfin Username</label>
-                                <input id="txtPrimaryUser" type="text" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtPreferredLang">Preferred Language / Locale (e.g. de-DE, en-US)</label>
-                                <input id="txtPreferredLang" type="text" is="emby-input" />
-                            </div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtPreferredRegion">Preferred Region Code (e.g. DE, US)</label>
-                                <input id="txtPreferredRegion" type="text" is="emby-input" />
-                            </div>
+                    <details class="yt-details">
+                        <summary>Advanced: Library Sync, Limits, Language &amp; Primary User</summary>
+                        <div class="yt-details-body">
+                            <div class="inputContainer"><label class="inputLabel" for="txtStrmPath">YouTube .strm Library Path</label><input id="txtStrmPath" type="text" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtMaxSubscribedChannels">Max Subscribed Channels (0 = Unlimited)</label><input id="txtMaxSubscribedChannels" type="number" min="0" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtVideosPerChannel">Videos per Subscribed Channel</label><input id="txtVideosPerChannel" type="number" min="1" max="100" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtMaxWatchLaterVideos">Max Watch Later Videos (0 = Unlimited)</label><input id="txtMaxWatchLaterVideos" type="number" min="0" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="emby-checkbox-label"><input id="chkHideShorts" type="checkbox" is="emby-checkbox" /><span>Hide YouTube Shorts (&le; 60s / #shorts)</span></label></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtBlockedChannels">Blocked Channels (comma-separated names or UC... IDs)</label><input id="txtBlockedChannels" type="text" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtPrimaryUser">Primary Jellyfin Username</label><input id="txtPrimaryUser" type="text" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtPreferredLang">Preferred Language / Locale (e.g. en-US, de-DE)</label><input id="txtPreferredLang" type="text" is="emby-input" /></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtPreferredRegion">Preferred Region Code (e.g. US, DE)</label><input id="txtPreferredRegion" type="text" is="emby-input" /></div>
                         </div>
                     </details>
 
-                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
-                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">🔍 Advanced: Search Integration &amp; Channel Tabs</summary>
-                        <div style="margin-top:14px;">
+                    <details class="yt-details">
+                        <summary>Advanced: Search Integration &amp; Channel Tabs</summary>
+                        <div class="yt-details-body">
                             <div class="inputContainer">
                                 <label class="inputLabel" for="selectYtSearchMode">YouTube Search Integration Mode</label>
                                 <select is="emby-select" id="selectYtSearchMode" class="emby-select-withcolor emby-select">
@@ -234,29 +163,26 @@
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkYtSearchOnNoResults" type="checkbox" is="emby-checkbox" /><span>Fallback YouTube Search when 0 Local Results Found</span></label></div>
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkYtSuppressAi" type="checkbox" is="emby-checkbox" /><span>Suppress AI-Search when "youtube"/"yt" detected</span></label></div>
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkYtShowNonLocal" type="checkbox" is="emby-checkbox" /><span>Include Non-Local YouTube Results</span></label></div>
-                            <div class="inputContainer">
-                                <label class="inputLabel" for="txtYtSearchMaxResults">Max YouTube Search Results</label>
-                                <input id="txtYtSearchMaxResults" type="number" is="emby-input" min="1" max="50" />
-                            </div>
-                            <hr style="border-color:#2e2e32;margin:14px 0;" />
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableSubsFeed" type="checkbox" is="emby-checkbox" /><span>📺 Subscriptions (Feed)</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableSubChannels" type="checkbox" is="emby-checkbox" /><span>👤 Subscribed Channels (A–Z)</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableHistory" type="checkbox" is="emby-checkbox" /><span>▶️ History &amp; Resume</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableLiked" type="checkbox" is="emby-checkbox" /><span>👍 Liked Videos</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableWatchLater" type="checkbox" is="emby-checkbox" /><span>⏱️ Watch Later</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePlaylists" type="checkbox" is="emby-checkbox" /><span>📁 Playlists</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableRecommendations" type="checkbox" is="emby-checkbox" /><span>🏠 Home &amp; Recommendations</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableTrending" type="checkbox" is="emby-checkbox" /><span>🔥 Trending</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableGaming" type="checkbox" is="emby-checkbox" /><span>🎮 Gaming</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableMusicCat" type="checkbox" is="emby-checkbox" /><span>🎵 Music Category</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableLive" type="checkbox" is="emby-checkbox" /><span>🔴 Live Streams</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableTrailersCat" type="checkbox" is="emby-checkbox" /><span>🎬 Movie &amp; TV Trailers</span></label></div>
+                            <div class="inputContainer"><label class="inputLabel" for="txtYtSearchMaxResults">Max YouTube Search Results</label><input id="txtYtSearchMaxResults" type="number" is="emby-input" min="1" max="50" /></div>
+                            <hr class="yt-divider" />
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableSubsFeed" type="checkbox" is="emby-checkbox" /><span>Subscriptions (Feed)</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableSubChannels" type="checkbox" is="emby-checkbox" /><span>Subscribed Channels (A–Z)</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableHistory" type="checkbox" is="emby-checkbox" /><span>History &amp; Resume</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableLiked" type="checkbox" is="emby-checkbox" /><span>Liked Videos</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableWatchLater" type="checkbox" is="emby-checkbox" /><span>Watch Later</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePlaylists" type="checkbox" is="emby-checkbox" /><span>Playlists</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableRecommendations" type="checkbox" is="emby-checkbox" /><span>Home &amp; Recommendations</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableTrending" type="checkbox" is="emby-checkbox" /><span>Trending</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableGaming" type="checkbox" is="emby-checkbox" /><span>Gaming</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableMusicCat" type="checkbox" is="emby-checkbox" /><span>Music Category</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableLive" type="checkbox" is="emby-checkbox" /><span>Live Streams</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableTrailersCat" type="checkbox" is="emby-checkbox" /><span>Movie &amp; TV Trailers</span></label></div>
                         </div>
                     </details>
 
-                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
-                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">🎵 Advanced: YouTube Music, Trailers &amp; Local Archives</summary>
-                        <div style="margin-top:14px;">
+                    <details class="yt-details">
+                        <summary>Advanced: YouTube Music, Trailers &amp; Local Archives</summary>
+                        <div class="yt-details-body">
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableYtm" type="checkbox" is="emby-checkbox" /><span>Enable YouTube Music Integration</span></label></div>
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableYtmChannel" type="checkbox" is="emby-checkbox" /><span>Enable YouTube Music Channel</span></label></div>
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableYtmLibrary" type="checkbox" is="emby-checkbox" /><span>Enable Dedicated "YouTube Music" Native Audio Library</span></label></div>
@@ -271,7 +197,7 @@
                                 </select>
                             </div>
                             <div class="inputContainer"><label class="inputLabel" for="txtYtmMaxItems">Max Tracks per YouTube Music Feed / Playlist</label><input id="txtYtmMaxItems" type="number" min="5" max="100" is="emby-input" /></div>
-                            <hr style="border-color:#2e2e32;margin:14px 0;" />
+                            <hr class="yt-divider" />
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableTrailers" type="checkbox" is="emby-checkbox" /><span>Enable Native Movie &amp; TV Trailer Playback Support</span></label></div>
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableAutoTrailerSync" type="checkbox" is="emby-checkbox" /><span>Automatically Sync Companion .trailer.strm Files</span></label></div>
                             <div class="inputContainer"><label class="inputLabel" for="txtTrailerLang">Preferred Trailer Search Language</label><input id="txtTrailerLang" type="text" is="emby-input" /></div>
@@ -281,499 +207,39 @@
                         </div>
                     </details>
 
-                    <details style="background:#141417;border:1px solid #2e2e32;border-radius:8px;padding:12px 16px;margin-bottom:18px;">
-                        <summary style="cursor:pointer;font-weight:bold;font-size:15px;">🌐 Advanced: Public / Shared Library (Default: Off)</summary>
-                        <div style="margin-top:14px;">
+                    <details class="yt-details">
+                        <summary>Advanced: Public / Shared Library (Default: Off)</summary>
+                        <div class="yt-details-body">
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePublicLibrary" type="checkbox" is="emby-checkbox" /><span>Enable Public / Shared YouTube Library</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicLibraryForAllUsers" type="checkbox" is="emby-checkbox" /><span>Visible to all users (when unchecked: only visible in Public Mode / unlinked users)</span></label></div>
-                            <div style="display:flex;gap:12px;flex-wrap:wrap;">
-                                <div class="inputContainer" style="flex:1;min-width:160px;"><label class="inputLabel" for="txtPublicLibrarySubdir">Subdirectory Name (.strm)</label><input id="txtPublicLibrarySubdir" type="text" is="emby-input" placeholder="_public" /></div>
-                                <div class="inputContainer" style="flex:1;min-width:140px;"><label class="inputLabel" for="txtPublicLibraryMaxItems">Max Items per Feed</label><input id="txtPublicLibraryMaxItems" type="number" min="5" max="100" is="emby-input" /></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicLibraryForAllUsers" type="checkbox" is="emby-checkbox" /><span>Visible to all users (otherwise Public Mode / unlinked only)</span></label></div>
+                            <div class="yt-row">
+                                <div class="inputContainer yt-field-compact"><label class="inputLabel" for="txtPublicLibrarySubdir">Subdirectory Name (.strm)</label><input id="txtPublicLibrarySubdir" type="text" is="emby-input" placeholder="_public" /></div>
+                                <div class="inputContainer yt-field-compact"><label class="inputLabel" for="txtPublicLibraryMaxItems">Max Items per Feed</label><input id="txtPublicLibraryMaxItems" type="number" min="5" max="100" is="emby-input" /></div>
                             </div>
-                            <hr style="border-color:#2e2e32;margin:10px 0;" />
-                            <div style="font-weight:bold;margin-bottom:8px;font-size:13px;color:#bbb;">Public Content Sources</div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableTrending" type="checkbox" is="emby-checkbox" /><span>🔥 Trending</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMostViewed" type="checkbox" is="emby-checkbox" /><span>📈 Most Viewed</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableGaming" type="checkbox" is="emby-checkbox" /><span>🎮 Gaming</span></label></div>
-                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMusic" type="checkbox" is="emby-checkbox" /><span>🎵 Music</span></label></div>
-                            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-                                <div class="checkboxContainer" style="margin-bottom:0;"><label class="emby-checkbox-label"><input id="chkPublicEnableNews" type="checkbox" is="emby-checkbox" /><span>📰 News</span></label></div>
-                                <div class="inputContainer" style="width:120px;margin-bottom:0;"><label class="inputLabel" for="txtPublicNewsCountry">Country (ISO)</label><input id="txtPublicNewsCountry" type="text" is="emby-input" placeholder="DE" maxlength="5" /></div>
+                            <hr class="yt-divider" />
+                            <div class="yt-section-subhead">Public Content Sources</div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableTrending" type="checkbox" is="emby-checkbox" /><span>Trending</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMostViewed" type="checkbox" is="emby-checkbox" /><span>Most Viewed</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableGaming" type="checkbox" is="emby-checkbox" /><span>Gaming</span></label></div>
+                            <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkPublicEnableMusic" type="checkbox" is="emby-checkbox" /><span>Music</span></label></div>
+                            <div class="yt-row yt-row-center">
+                                <div class="checkboxContainer yt-field-flush"><label class="emby-checkbox-label"><input id="chkPublicEnableNews" type="checkbox" is="emby-checkbox" /><span>News</span></label></div>
+                                <div class="inputContainer yt-field-iso"><label class="inputLabel" for="txtPublicNewsCountry">Country (ISO)</label><input id="txtPublicNewsCountry" type="text" is="emby-input" placeholder="DE" maxlength="5" /></div>
                             </div>
-                            <div class="inputContainer" style="margin-top:10px;"><label class="inputLabel" for="txtPublicCustomChannels">Custom Channels (comma-separated Channel IDs or @handles)</label><input id="txtPublicCustomChannels" type="text" is="emby-input" placeholder="e.g. @tagesschau, UC..." /></div>
+                            <div class="inputContainer yt-mt-md"><label class="inputLabel" for="txtPublicCustomChannels">Custom Channels (comma-separated Channel IDs or @handles)</label><input id="txtPublicCustomChannels" type="text" is="emby-input" placeholder="e.g. @channel, UC..." /></div>
                         </div>
                     </details>
 
                     <div>
                         <button is="emby-button" type="submit" class="raised button-submit block">
-                            <span>💾 Save Settings</span>
+                            <span>Save Settings</span>
                         </button>
                     </div>
                 </form>
             </div>
         </div>
-        <script type="text/javascript">
-            (function () {
-                var pluginId = "a9f4e2c1-8b7d-4e6a-9c5b-3d2e1f0a8b9c";
-                var pollTimer = null;
-
-                function getApiClient() {
-                    return (typeof ApiClient !== "undefined" ? ApiClient : null)
-                        || window.ApiClient
-                        || (window.ConnectionManager && window.ConnectionManager.currentApiClient && window.ConnectionManager.currentApiClient())
-                        || null;
-                }
-
-                function getAuthToken(client) {
-                    if (client && typeof client.accessToken === "function") {
-                        var t = client.accessToken();
-                        if (t) return t;
-                    }
-                    if (client && client._serverInfo && client._serverInfo.AccessToken) {
-                        return client._serverInfo.AccessToken;
-                    }
-                    try {
-                        var credsRaw = localStorage.getItem("jellyfin_credentials");
-                        if (credsRaw) {
-                            var creds = JSON.parse(credsRaw);
-                            var servers = creds && creds.Servers;
-                            if (Array.isArray(servers) && servers.length > 0 && servers[0].AccessToken) {
-                                return servers[0].AccessToken;
-                            }
-                        }
-                    } catch (e) { }
-                    return "";
-                }
-
-                function authFetch(url, options) {
-                    options = options || {};
-                    var client = getApiClient();
-                    var resolvedUrl = (client && typeof client.getUrl === "function")
-                        ? client.getUrl(url.replace(/^\/+/, ""))
-                        : url;
-                    if (client && typeof client.fetch === "function") {
-                        var reqHeaders = {};
-                        if (options.headers) {
-                            if (typeof options.headers.forEach === "function") {
-                                options.headers.forEach(function (v, k) { reqHeaders[k] = v; });
-                            } else {
-                                reqHeaders = Object.assign({}, options.headers);
-                            }
-                        }
-                        var fetchReq = {
-                            url: resolvedUrl,
-                            type: (options.method || "GET").toUpperCase(),
-                            headers: reqHeaders
-                        };
-                        if (options.body !== undefined) {
-                            fetchReq.data = options.body;
-                        }
-                        if (reqHeaders["Content-Type"] || reqHeaders["content-type"]) {
-                            fetchReq.contentType = reqHeaders["Content-Type"] || reqHeaders["content-type"];
-                        }
-                        return client.fetch(fetchReq, true).catch(function (err) {
-                            if (err && typeof err.status === "number") {
-                                return err;
-                            }
-                            throw err;
-                        });
-                    }
-                    var headers = new Headers(options.headers || {});
-                    var token = getAuthToken(client);
-                    if (token) {
-                        headers.set("X-Emby-Token", token);
-                        headers.set("X-MediaBrowser-Token", token);
-                        headers.set("Authorization", 'MediaBrowser Client="Jellyfin Web", Device="Browser", DeviceId="youtube-plugin", Version="12.0.0", Token="' + token + '"');
-                    }
-                    options.headers = headers;
-                    return fetch(resolvedUrl, options);
-                }
-
-                function createBadge(ok, label) {
-                    var span = document.createElement("span");
-                    span.style.cssText = "padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold;border:1px solid " + (ok ? "#2e7d32;background:rgba(76,217,100,0.12);color:#4cd964;" : "#b71c1c;background:rgba(255,77,77,0.12);color:#ff6b6b;");
-                    span.textContent = (ok ? "✅ " : "⚠️ ") + label;
-                    return span;
-                }
-
-                async function loadDiagnostics() {
-                    var container = document.getElementById("ytDiagBadges");
-                    try {
-                        var res = await authFetch("/api/youtubePlugin/diagnostics");
-                        if (!res.ok) {
-                            container.textContent = "Diagnostics unavailable (HTTP " + res.status + ")";
-                            return;
-                        }
-                        var d = await res.json();
-                        container.replaceChildren(
-                            createBadge(d.oauthConfigured, d.oauthConfigured ? "OAuth Configured" : "OAuth Missing"),
-                            createBadge(d.ytDlpFound, d.ytDlpFound ? "yt-dlp Ready" : "yt-dlp Missing (" + d.ytDlpPath + ")"),
-                            createBadge(d.linkedUsersCount > 0, d.linkedUsersCount + " Linked Account(s)"),
-                            createBadge(d.strmPathWritable, d.strmPathWritable ? "Library Path OK" : "Library Path Error"),
-                            createBadge(d.publicServerUrlConfigured, d.publicServerUrlConfigured ? "Public URL Set" : "Public URL Not Set (Optional)")
-                        );
-                    } catch (e) {
-                        container.textContent = "Diagnostics error: " + (e && e.message ? e.message : "Unknown");
-                    }
-
-                    // Load per-user library path info
-                    try {
-                        var libRes = await authFetch("/api/youtubePlugin/library/user-info");
-                        if (libRes.ok) {
-                            var libData = await libRes.json();
-                            var infoEl = document.getElementById("ytUserLibraryInfo");
-                            var pathEl = document.getElementById("ytUserLibraryPath");
-                            var noteEl = document.getElementById("ytUserLibraryNote");
-                            if (libData.isLinked && libData.strmLibraryPath) {
-                                pathEl.textContent = libData.strmLibraryPath;
-                                noteEl.textContent = libData.isPrimaryUser
-                                    ? "You are the primary user. Your YouTube library is at the root path above."
-                                    : "Your videos are isolated in your personal subfolder (never mixed with other users).";
-                                infoEl.style.display = "block";
-                            }
-                        }
-                    } catch (e) { /* non-critical */ }
-                }
-
-                async function loadUsersList() {
-                    try {
-                        var res = await authFetch("/api/youtubePlugin/users");
-                        var data = res.ok ? await res.json() : { users: [] };
-                        var users = data.users || [];
-                        if (users.length === 0 && window.ApiClient && ApiClient.getUsers) {
-                            var jfUsers = await ApiClient.getUsers();
-                            users = (jfUsers || []).map(function (u) {
-                                return { id: u.Id, username: u.Name, isLinked: false, linkedAccount: null };
-                            });
-                        }
-                        var sel = document.getElementById("selectJellyfinUser");
-                        sel.replaceChildren();
-                        var table = document.getElementById("linkedUsersTable");
-                        var rowEls = [];
-                        users.forEach(function (u) {
-                            var opt = document.createElement("option");
-                            opt.value = u.username;
-                            opt.setAttribute("data-uid", u.id);
-                            opt.textContent = u.username + (u.isLinked ? " (Linked: " + u.linkedAccount + ")" : " (Unlinked)");
-                            sel.appendChild(opt);
-
-                            var row = document.createElement("div");
-                            row.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a2a2a;gap:8px;flex-wrap:wrap;";
-                            var left = document.createElement("div");
-                            var strong = document.createElement("strong");
-                            strong.textContent = u.username;
-                            var sep = document.createTextNode(" — ");
-                            var status = document.createElement("span");
-                            if (u.isLinked) {
-                                status.style.color = "#4cd964";
-                                status.textContent = "✅ Connected (" + (u.linkedAccount || "") + ")";
-                            } else {
-                                status.style.color = "#999";
-                                status.textContent = "🌐 Public Mode (Unlinked)";
-                            }
-                            left.appendChild(strong);
-                            left.appendChild(sep);
-                            left.appendChild(status);
-                            row.appendChild(left);
-
-                            if (u.isLinked) {
-                                var unlinkBtn = document.createElement("button");
-                                unlinkBtn.type = "button";
-                                unlinkBtn.textContent = "Unlink";
-                                unlinkBtn.style.cssText = "background:#3f3f46;color:#fff;border:1px solid #555;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;";
-                                unlinkBtn.addEventListener("click", async function () {
-                                    unlinkBtn.disabled = true;
-                                    await authFetch("/api/youtubePlugin/users/" + encodeURIComponent(u.username), { method: "DELETE" });
-                                    await loadUsersList();
-                                    await loadDiagnostics();
-                                });
-                                row.appendChild(unlinkBtn);
-                            }
-
-                            rowEls.push(row);
-                        });
-                        if (rowEls.length > 0) {
-                            table.replaceChildren.apply(table, rowEls);
-                        } else {
-                            table.textContent = "No users found.";
-                        }
-                    } catch (e) {
-                        console.error(e);
-                    }
-                }
-
-                document.getElementById("btnRefreshDiag").addEventListener("click", function () {
-                    loadDiagnostics();
-                    loadUsersList();
-                });
-
-                document.getElementById("btnUseCurrentOrigin").addEventListener("click", function () {
-                    document.getElementById("txtPublicServerUrl").value = window.location.origin;
-                });
-
-                document.getElementById("btnSyncLibraryNow").addEventListener("click", async function () {
-                    var btn = document.getElementById("btnSyncLibraryNow");
-                    var st = document.getElementById("ytSyncNowStatus");
-                    btn.disabled = true;
-                    st.style.color = "#ccc";
-                    st.textContent = "Syncing YouTube library...";
-                    try {
-                        var res = await authFetch("/api/youtubePlugin/library/sync", { method: "POST" });
-                        if (res.ok) {
-                            var data = await res.json();
-                            st.style.color = "#4cd964";
-                            st.textContent = "✅ Synced (" + (data.videosSynced ?? 0) + " new/updated items) & queued library scan.";
-                        } else {
-                            st.style.color = "#ff6b6b";
-                            st.textContent = "❌ Sync failed (HTTP " + res.status + ")";
-                        }
-                    } catch (e) {
-                        st.style.color = "#ff6b6b";
-                        st.textContent = "❌ Sync error: " + (e && e.message ? e.message : "Unknown");
-                    } finally {
-                        btn.disabled = false;
-                    }
-                });
-
-                document.getElementById("YouTubeConfigPage").addEventListener("pageshow", function () {
-                    Dashboard.showLoadingMsg();
-                    loadDiagnostics();
-                    loadUsersList();
-                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                        document.getElementById("txtOAuthClientId").value = config.OAuthClientId || "";
-                        document.getElementById("txtOAuthClientSecret").value = config.OAuthClientSecret || "";
-                        document.getElementById("txtPublicServerUrl").value = config.PublicServerUrl || "";
-                        document.getElementById("txtYtDlpPath").value = config.YtDlpPath || "/config/bin/yt-dlp";
-                        document.getElementById("chkAutoDetectYtDlp").checked = config.AutoDetectYtDlp !== false;
-                        document.getElementById("chkEnablePrefetch").checked = config.EnableSpeculativePrefetch !== false;
-                        document.getElementById("txtCacheTtl").value = String(config.StreamCacheTtlHours || 6);
-
-                        document.getElementById("selectYtSearchMode").value = config.YtSearchMode || "SearchTab";
-                        document.getElementById("chkShowYtInGlobalSearch").checked = !!config.ShowYtInGlobalSearch;
-                        document.getElementById("chkYtSearchOnNoResults").checked = config.YtSearchOnNoResults !== false;
-                        document.getElementById("chkYtSuppressAi").checked = config.YtSearchSuppressAiWhenYtKeyword !== false;
-                        document.getElementById("chkYtShowNonLocal").checked = config.YtSearchShowNonLocalResults !== false;
-                        document.getElementById("txtYtSearchMaxResults").value = String(config.YtSearchMaxResults || 15);
-
-                        document.getElementById("chkEnableSubsFeed").checked = config.EnableSubscriptionsFeedTab !== false;
-                        document.getElementById("chkEnableSubChannels").checked = config.EnableSubscribedChannelsTab !== false;
-                        document.getElementById("chkEnableHistory").checked = config.EnableHistoryTab !== false;
-                        document.getElementById("chkEnableLiked").checked = config.EnableLikedVideosTab !== false;
-                        document.getElementById("chkEnableWatchLater").checked = config.EnableWatchLaterTab !== false;
-                        document.getElementById("chkEnablePlaylists").checked = config.EnablePlaylistsTab !== false;
-
-                        document.getElementById("chkEnableRecommendations").checked = !!config.EnableRecommendationsTab;
-                        document.getElementById("chkEnableTrending").checked = !!config.EnableTrendingTab;
-                        document.getElementById("chkEnableGaming").checked = !!config.EnableGamingTab;
-                        document.getElementById("chkEnableMusicCat").checked = !!config.EnableMusicCategoryTab;
-                        document.getElementById("chkEnableLive").checked = !!config.EnableLiveTab;
-                        document.getElementById("chkEnableTrailersCat").checked = !!config.EnableTrailersCategoryTab;
-
-                        document.getElementById("chkEnableStreamingChannel").checked = config.EnableStreamingChannel === true;
-                        document.getElementById("chkEnablePublicFallback").checked = config.EnablePublicFallbackForUnlinkedUsers !== false;
-                        document.getElementById("chkEnableSponsorBlock").checked = config.EnableSponsorBlock !== false;
-                        document.getElementById("chkEnableDeArrow").checked = config.EnableDeArrow !== false;
-                        document.getElementById("chkDeArrowPreserveOriginal").checked = config.DeArrowPreserveOriginalTitle !== false;
-                        document.getElementById("chkEnableMostReplayed").checked = config.EnableMostReplayedChapter !== false;
-                        document.getElementById("txtSponsorBlockCategories").value = config.SponsorBlockCategories || "sponsor,selfpromo,interaction,intro,outro";
-                        document.getElementById("chkEnableRyd").checked = config.EnableReturnYouTubeDislike !== false;
-                        document.getElementById("chkEnableFavLike").checked = config.EnableFavoriteToLikeSync !== false;
-                        document.getElementById("chkHideFromContinueWatching").checked = config.HideFromContinueWatching !== false;
-                        document.getElementById("chkHideFromNextUp").checked = config.HideFromNextUp !== false;
-                        document.getElementById("selectMaxRes").value = String(config.PreferredMaxResolution || 2160);
-                        document.getElementById("txtProxyUrl").value = config.ProxyUrl || "";
-                        document.getElementById("txtStrmPath").value = config.StrmLibraryPath || "/data/youtube";
-                        document.getElementById("chkEnableYouTubeLibrary").checked = config.EnableYouTubeLibrary !== false;
-                        document.getElementById("txtMaxSubscribedChannels").value = String(config.MaxSubscribedChannels ?? 0);
-                        document.getElementById("txtVideosPerChannel").value = String(config.VideosPerSubscribedChannel || 15);
-                        document.getElementById("txtMaxWatchLaterVideos").value = String(config.MaxWatchLaterVideos ?? 50);
-                        document.getElementById("txtPriorityChannels").value = config.PriorityChannels || "";
-                        document.getElementById("chkHideShorts").checked = config.HideYouTubeShorts !== false;
-                        document.getElementById("txtBlockedChannels").value = config.BlockedChannels || "";
-                        document.getElementById("chkEnableYtm").checked = config.EnableYouTubeMusic !== false;
-                        document.getElementById("chkEnableYtmChannel").checked = config.EnableYouTubeMusicChannel !== false;
-                        document.getElementById("chkEnableYtmLibrary").checked = config.EnableYouTubeMusicLibrary !== false;
-                        document.getElementById("chkEnableYtmPlaylistsSync").checked = config.EnableYouTubeMusicPlaylistsSync !== false;
-                        document.getElementById("txtYtmLibraryPath").value = config.YouTubeMusicLibraryPath || "/data/youtube-music";
-                        document.getElementById("selectYtmBitrate").value = String(config.YouTubeMusicPreferredBitrate || 256);
-                        document.getElementById("txtYtmMaxItems").value = String(config.YouTubeMusicMaxItemsPerFeed || 25);
-                        document.getElementById("txtPrimaryUser").value = config.PrimaryJellyfinUser || "";
-                        document.getElementById("chkEnableTrailers").checked = config.EnableTrailerSupport !== false;
-                        document.getElementById("chkEnableAutoTrailerSync").checked = config.EnableAutoTrailerStrmSync !== false;
-                        document.getElementById("chkEnableLocalMetadata").checked = config.EnableLocalMetadataProvider !== false;
-                        document.getElementById("chkEnableMusicVideo").checked = config.EnableMusicVideoSupport !== false;
-                        document.getElementById("chkEnableEpisodeIndexer").checked = config.EnableEpisodeIndexer !== false;
-                        document.getElementById("txtTrailerLang").value = config.TrailerLanguage || "en-US";
-                        document.getElementById("txtPreferredLang").value = config.PreferredLanguage || "en-US";
-                        document.getElementById("txtPreferredRegion").value = config.PreferredRegion || "US";
-                        document.getElementById("chkEnablePublicLibrary").checked = config.EnablePublicLibrary === true;
-                        document.getElementById("chkPublicLibraryForAllUsers").checked = config.PublicLibraryForAllUsers === true;
-                        document.getElementById("txtPublicLibrarySubdir").value = config.PublicLibraryStrmSubdir || "_public";
-                        document.getElementById("txtPublicLibraryMaxItems").value = String(config.PublicLibraryMaxItemsPerFeed || 20);
-                        document.getElementById("chkPublicEnableTrending").checked = config.PublicLibraryEnableTrending !== false;
-                        document.getElementById("chkPublicEnableMostViewed").checked = config.PublicLibraryEnableMostViewed === true;
-                        document.getElementById("chkPublicEnableGaming").checked = config.PublicLibraryEnableGaming === true;
-                        document.getElementById("chkPublicEnableMusic").checked = config.PublicLibraryEnableMusic === true;
-                        document.getElementById("chkPublicEnableNews").checked = config.PublicLibraryEnableNews === true;
-                        document.getElementById("txtPublicNewsCountry").value = config.PublicLibraryNewsCountry || "DE";
-                        document.getElementById("txtPublicCustomChannels").value = config.PublicLibraryCustomChannels || "";
-                        Dashboard.hideLoadingMsg();
-                    });
-                });
-
-                document.getElementById("btnGenerateTvCode").addEventListener("click", async function () {
-                    try {
-                        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-                        var sel = document.getElementById("selectJellyfinUser");
-                        var jfUser = sel && sel.value ? sel.value : "";
-                        var jfUid = sel && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].getAttribute("data-uid") : "";
-
-                        var clientId = document.getElementById("txtOAuthClientId").value.trim();
-                        var clientSecret = document.getElementById("txtOAuthClientSecret").value.trim();
-                        document.getElementById("tvCodeDisplayArea").style.display = "block";
-                        document.getElementById("tvUserCodeText").textContent = "...";
-                        document.getElementById("tvCodeStatusText").style.color = "#aaa";
-                        document.getElementById("tvCodeStatusText").textContent = "Requesting TV activation code from Google...";
-
-                        var res = await authFetch("/api/youtubePlugin/auth/device-code", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ clientId: clientId, clientSecret: clientSecret })
-                        });
-                        var data = {};
-                        try { data = await res.json(); } catch (e) { }
-                        document.getElementById("tvUserCodeText").textContent = data.user_code || "ERROR";
-                        if (!res.ok || !data.device_code) {
-                            document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
-                            document.getElementById("tvCodeStatusText").textContent = "❌ " + (data.error || ("Device code request failed (HTTP " + res.status + ")"));
-                            return;
-                        }
-                        document.getElementById("tvCodeStatusText").style.color = "#aaa";
-                        document.getElementById("tvCodeStatusText").textContent = "Waiting for you to enter the code for Jellyfin user '" + jfUser + "'...";
-
-                    if (data.device_code) {
-                        pollTimer = setInterval(async function () {
-                            try {
-                                var pr = await authFetch("/api/youtubePlugin/auth/poll?deviceCode=" + encodeURIComponent(data.device_code) + "&jellyfinUser=" + encodeURIComponent(jfUser) + "&jellyfinUserId=" + encodeURIComponent(jfUid || ""), { method: "POST" });
-                                var pd = await pr.json();
-                                if (pd.success) {
-                                    clearInterval(pollTimer);
-                                    pollTimer = null;
-                                    document.getElementById("tvCodeStatusText").style.color = "#4cd964";
-                                    document.getElementById("tvCodeStatusText").textContent = "✅ Linked YouTube account '" + pd.accountName + "' to Jellyfin user '" + pd.jellyfinUser + "'!";
-                                    loadUsersList();
-                                    loadDiagnostics();
-                                } else if (pd.pending === false) {
-                                    clearInterval(pollTimer);
-                                    pollTimer = null;
-                                    document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
-                                    document.getElementById("tvCodeStatusText").textContent = "❌ Authorization failed: " + (pd.error || "Unknown error");
-                                }
-                            } catch (e) { }
-                        }, (data.interval || 5) * 1000);
-                    }
-                    } catch (err) {
-                        document.getElementById("tvCodeDisplayArea").style.display = "block";
-                        document.getElementById("tvUserCodeText").textContent = "ERROR";
-                        document.getElementById("tvCodeStatusText").style.color = "#ff4d4d";
-                        document.getElementById("tvCodeStatusText").textContent = "❌ " + (err && err.message ? err.message : "Request failed");
-                    }
-                });
-
-                document.getElementById("YouTubeConfigForm").addEventListener("submit", function (e) {
-                    e.preventDefault();
-                    Dashboard.showLoadingMsg();
-                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
-                        config.OAuthClientId = document.getElementById("txtOAuthClientId").value.trim();
-                        config.OAuthClientSecret = document.getElementById("txtOAuthClientSecret").value.trim();
-                        config.PublicServerUrl = document.getElementById("txtPublicServerUrl").value.trim();
-                        config.YtDlpPath = document.getElementById("txtYtDlpPath").value.trim() || "/config/bin/yt-dlp";
-                        config.AutoDetectYtDlp = document.getElementById("chkAutoDetectYtDlp").checked;
-                        config.EnableSpeculativePrefetch = document.getElementById("chkEnablePrefetch").checked;
-                        config.StreamCacheTtlHours = parseInt(document.getElementById("txtCacheTtl").value, 10) || 6;
-
-                        config.YtSearchMode = document.getElementById("selectYtSearchMode").value;
-                        config.ShowYtInGlobalSearch = document.getElementById("chkShowYtInGlobalSearch").checked;
-                        config.YtSearchOnNoResults = document.getElementById("chkYtSearchOnNoResults").checked;
-                        config.YtSearchSuppressAiWhenYtKeyword = document.getElementById("chkYtSuppressAi").checked;
-                        config.YtSearchShowNonLocalResults = document.getElementById("chkYtShowNonLocal").checked;
-                        config.YtSearchMaxResults = parseInt(document.getElementById("txtYtSearchMaxResults").value, 10) || 15;
-
-                        config.EnableSubscriptionsFeedTab = document.getElementById("chkEnableSubsFeed").checked;
-                        config.EnableSubscribedChannelsTab = document.getElementById("chkEnableSubChannels").checked;
-                        config.EnableHistoryTab = document.getElementById("chkEnableHistory").checked;
-                        config.EnableLikedVideosTab = document.getElementById("chkEnableLiked").checked;
-                        config.EnableWatchLaterTab = document.getElementById("chkEnableWatchLater").checked;
-                        config.EnablePlaylistsTab = document.getElementById("chkEnablePlaylists").checked;
-
-                        config.EnableRecommendationsTab = document.getElementById("chkEnableRecommendations").checked;
-                        config.EnableTrendingTab = document.getElementById("chkEnableTrending").checked;
-                        config.EnableGamingTab = document.getElementById("chkEnableGaming").checked;
-                        config.EnableMusicCategoryTab = document.getElementById("chkEnableMusicCat").checked;
-                        config.EnableLiveTab = document.getElementById("chkEnableLive").checked;
-                        config.EnableTrailersCategoryTab = document.getElementById("chkEnableTrailersCat").checked;
-
-                        config.EnableStreamingChannel = document.getElementById("chkEnableStreamingChannel").checked;
-                        config.EnablePublicFallbackForUnlinkedUsers = document.getElementById("chkEnablePublicFallback").checked;
-                        config.EnableSponsorBlock = document.getElementById("chkEnableSponsorBlock").checked;
-                        config.EnableDeArrow = document.getElementById("chkEnableDeArrow").checked;
-                        config.DeArrowPreserveOriginalTitle = document.getElementById("chkDeArrowPreserveOriginal").checked;
-                        config.EnableMostReplayedChapter = document.getElementById("chkEnableMostReplayed").checked;
-                        config.SponsorBlockCategories = document.getElementById("txtSponsorBlockCategories").value.trim();
-                        config.EnableReturnYouTubeDislike = document.getElementById("chkEnableRyd").checked;
-                        config.EnableFavoriteToLikeSync = document.getElementById("chkEnableFavLike").checked;
-                        config.HideFromContinueWatching = document.getElementById("chkHideFromContinueWatching").checked;
-                        config.HideFromNextUp = document.getElementById("chkHideFromNextUp").checked;
-                        config.PreferredMaxResolution = parseInt(document.getElementById("selectMaxRes").value, 10) || 2160;
-                        config.ProxyUrl = document.getElementById("txtProxyUrl").value.trim();
-                        config.StrmLibraryPath = document.getElementById("txtStrmPath").value.trim();
-                        config.EnableYouTubeLibrary = document.getElementById("chkEnableYouTubeLibrary").checked;
-                        var maxSubVal = parseInt(document.getElementById("txtMaxSubscribedChannels").value, 10);
-                        config.MaxSubscribedChannels = isNaN(maxSubVal) || maxSubVal < 0 ? 0 : maxSubVal;
-                        config.VideosPerSubscribedChannel = parseInt(document.getElementById("txtVideosPerChannel").value, 10) || 15;
-                        var maxWlVal = parseInt(document.getElementById("txtMaxWatchLaterVideos").value, 10);
-                        config.MaxWatchLaterVideos = isNaN(maxWlVal) || maxWlVal < 0 ? 0 : maxWlVal;
-                        config.PriorityChannels = document.getElementById("txtPriorityChannels").value.trim();
-                        config.HideYouTubeShorts = document.getElementById("chkHideShorts").checked;
-                        config.BlockedChannels = document.getElementById("txtBlockedChannels").value.trim();
-                        config.EnableStrmSync = document.getElementById("chkEnableYouTubeLibrary").checked;
-                        config.EnableYouTubeMusic = document.getElementById("chkEnableYtm").checked;
-                        config.EnableYouTubeMusicChannel = document.getElementById("chkEnableYtmChannel").checked;
-                        config.EnableYouTubeMusicLibrary = document.getElementById("chkEnableYtmLibrary").checked;
-                        config.EnableYouTubeMusicPlaylistsSync = document.getElementById("chkEnableYtmPlaylistsSync").checked;
-                        config.YouTubeMusicLibraryPath = document.getElementById("txtYtmLibraryPath").value.trim() || "/data/youtube-music";
-                        config.YouTubeMusicPreferredBitrate = parseInt(document.getElementById("selectYtmBitrate").value, 10) || 256;
-                        config.YouTubeMusicMaxItemsPerFeed = parseInt(document.getElementById("txtYtmMaxItems").value, 10) || 25;
-                        config.PrimaryJellyfinUser = document.getElementById("txtPrimaryUser").value.trim();
-                        config.EnableTrailerSupport = document.getElementById("chkEnableTrailers").checked;
-                        config.EnableAutoTrailerStrmSync = document.getElementById("chkEnableAutoTrailerSync").checked;
-                        config.EnableLocalMetadataProvider = document.getElementById("chkEnableLocalMetadata").checked;
-                        config.EnableMusicVideoSupport = document.getElementById("chkEnableMusicVideo").checked;
-                        config.EnableEpisodeIndexer = document.getElementById("chkEnableEpisodeIndexer").checked;
-                        config.TrailerLanguage = document.getElementById("txtTrailerLang").value.trim() || "en-US";
-                        config.PreferredLanguage = document.getElementById("txtPreferredLang").value.trim() || "en-US";
-                        config.PreferredRegion = document.getElementById("txtPreferredRegion").value.trim() || "US";
-                        config.EnablePublicLibrary = document.getElementById("chkEnablePublicLibrary").checked;
-                        config.PublicLibraryForAllUsers = document.getElementById("chkPublicLibraryForAllUsers").checked;
-                        config.PublicLibraryStrmSubdir = document.getElementById("txtPublicLibrarySubdir").value.trim() || "_public";
-                        config.PublicLibraryMaxItemsPerFeed = parseInt(document.getElementById("txtPublicLibraryMaxItems").value, 10) || 20;
-                        config.PublicLibraryEnableTrending = document.getElementById("chkPublicEnableTrending").checked;
-                        config.PublicLibraryEnableMostViewed = document.getElementById("chkPublicEnableMostViewed").checked;
-                        config.PublicLibraryEnableGaming = document.getElementById("chkPublicEnableGaming").checked;
-                        config.PublicLibraryEnableMusic = document.getElementById("chkPublicEnableMusic").checked;
-                        config.PublicLibraryEnableNews = document.getElementById("chkPublicEnableNews").checked;
-                        config.PublicLibraryNewsCountry = (document.getElementById("txtPublicNewsCountry").value.trim() || "DE").toUpperCase();
-                        config.PublicLibraryCustomChannels = document.getElementById("txtPublicCustomChannels").value.trim();
-                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
-                            Dashboard.processPluginConfigurationUpdateResult(result);
-                            loadDiagnostics();
-                        });
-                    });
-                    return false;
-                });
-            })();
-        </script>
+        <script src="/YouTube/ui/config-page-helpers.js"></script>
+        <script src="/YouTube/ui/config-page.js"></script>
     </div>
 </body>
-
 </html>
