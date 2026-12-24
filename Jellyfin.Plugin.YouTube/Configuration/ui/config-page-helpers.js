@@ -141,12 +141,14 @@
                 return;
             }
             var d = await res.json();
+            var linkedCount = Number(d.linkedUsersCount) || 0;
+            var ytDlpLabel = d.ytDlpPath ? " (" + d.ytDlpPath + ")" : "";
             container.replaceChildren(
-                createBadge(d.oauthConfigured, d.oauthConfigured ? "OAuth Configured" : "OAuth Missing"),
-                createBadge(d.ytDlpFound, d.ytDlpFound ? "yt-dlp Ready" : "yt-dlp Missing (" + d.ytDlpPath + ")"),
-                createBadge(d.linkedUsersCount > 0, d.linkedUsersCount + " Linked Account(s)"),
-                createBadge(d.strmPathWritable, d.strmPathWritable ? "Library Path OK" : "Library Path Error"),
-                createBadge(d.publicServerUrlConfigured, d.publicServerUrlConfigured ? "Public URL Set" : "Public URL Not Set (Optional)")
+                createBadge(!!d.oauthConfigured, d.oauthConfigured ? "OAuth Configured" : "OAuth Missing"),
+                createBadge(!!d.ytDlpFound, d.ytDlpFound ? "yt-dlp Ready" : "yt-dlp Missing" + ytDlpLabel),
+                createBadge(linkedCount > 0, linkedCount + " Linked Account(s)"),
+                createBadge(!!d.strmPathWritable, d.strmPathWritable ? "Library Path OK" : "Library Path Error"),
+                createBadge(!!d.publicServerUrlConfigured, d.publicServerUrlConfigured ? "Public URL Set" : "Public URL Not Set (Optional)")
             );
         } catch (e) {
             container.textContent = "Diagnostics error: " + (e && e.message ? e.message : "Unknown");
