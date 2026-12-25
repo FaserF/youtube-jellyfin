@@ -640,12 +640,16 @@ public class SyncYouTubeStrmTask : IScheduledTask
                 var title = System.Security.SecurityElement.Escape(SanitizeXmlText(safeTitle));
                 var studio = System.Security.SecurityElement.Escape(SanitizeXmlText(!string.IsNullOrWhiteSpace(v.ChannelTitle) ? v.ChannelTitle : "YouTube"));
 
+                var lockData = !string.IsNullOrWhiteSpace(title) &&
+                               !string.IsNullOrWhiteSpace(v.VideoId) &&
+                               !string.IsNullOrWhiteSpace(plot);
                 var nfoContent = $@"<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes""?>
 <episodedetails>
   <title>{title}</title>
   <season>1</season>
   <episode>{epNum}</episode>
   <plot>{plot}</plot>
+  <lockdata>{(lockData ? "true" : "false")}</lockdata>
   <aired>{dateStr}</aired>
   <premiered>{dateStr}</premiered>
   <studio>{studio}</studio>
