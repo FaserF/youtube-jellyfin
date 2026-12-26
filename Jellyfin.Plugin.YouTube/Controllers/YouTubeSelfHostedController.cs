@@ -171,11 +171,58 @@ public sealed class YouTubeSelfHostedController : ControllerBase
         return Ok(new { tab, items });
     }
 
+    /// <summary>Typed status summary for SmartHome Launcher (FaserfPluginsApi.getYoutubePluginStatus).</summary>
+    [HttpGet("status")]
+    public async Task<ActionResult> GetPluginStatus([FromQuery] string? userId = null, CancellationToken ct = default)
+    {
+        var count = 0;
+        if (ControllerAuthHelper.TryGetCaller(User, _userManager, out var caller) && caller != null)
+        {
+            var target = string.IsNullOrWhiteSpace(userId) ? caller.UserId.ToString("N") : userId;
+            if (ControllerAuthHelper.IsOwnerOrAdmin(caller, target))
+            {
+                var subs = await _store.GetSubscriptionsAsync(NormUser(target), ct).ConfigureAwait(false);
+                count = subs.Count;
+            }
+        }
+
+        var cfg = Plugin.Instance?.Configuration;
+        var version = Plugin.Instance?.Version.ToString()
+            ?? typeof(YouTubeSelfHostedController).Assembly.GetName().Version?.ToString()
+            ?? "0.0.0";
+
+        return Ok(new
+        {
+            enabled = true,
+            healthy = true,
+            version,
+            activeJobs = 0,
+            subscriptionCount = count,
+            libraryPath = cfg?.StrmLibraryPath
+        });
+    }
+
     [HttpGet("subscriptions")]
+    [HttpGet("channels")]
     public async Task<ActionResult> GetSubscriptions([FromQuery] string? userId = null, CancellationToken ct = default)
     {
         if (AuthorizeUser(userId, out var uid) is { } authErr) return authErr;
-        return Ok(new { subscriptions = await _store.GetSubscriptionsAsync(uid, ct).ConfigureAwait(false) });
+        var subs = await _store.GetSubscriptionsAsync(uid, ct).ConfigureAwait(false);
+        return Ok(new { subscriptions = subs, channels = subs });
+    }
+
+    public sealed record AddSubscriptionRequest(string? Url = null, string? ChannelId = null, string? Name = null, string? Title = null);
+
+    [HttpPost("subscriptions")]
+    public async Task<ActionResult> AddSubscription([FromBody] AddSubscriptionRequest req, [FromQuery] string? userId = null, CancellationToken ct = default)
+    {
+        if (AuthorizeUser(userId, out var uid) is { } authErr) return authErr;
+        var rawId = (req.ChannelId ?? req.Url ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(rawId)) return BadRequest(new { error = "Missing channelId or url" });
+        var chId = rawId.Contains('/') ? rawId.Split('/', StringSplitOptions.RemoveEmptyEntries).Last() : rawId;
+        var name = (req.Name ?? req.Title ?? chId).Trim();
+        await _store.SubscribeAsync(uid, new YouTubeChannelItem { ChannelId = chId, Title = name }, ct).ConfigureAwait(false);
+        return Ok(new { id = chId, channelId = chId, name, url = req.Url ?? $"https://www.youtube.com/channel/{chId}", autoDownload = false });
     }
 
     [HttpPost("subscriptions/{channelId}")]
