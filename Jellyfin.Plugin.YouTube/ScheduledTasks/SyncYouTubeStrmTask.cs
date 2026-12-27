@@ -838,8 +838,8 @@ public class SyncYouTubeStrmTask : IScheduledTask
     [
         new TaskTriggerInfo
         {
-            Type = TaskTriggerInfoType.IntervalTrigger,
-            IntervalTicks = TimeSpan.FromHours(3).Ticks
+            Type = TaskTriggerInfoType.DailyTrigger,
+            TimeOfDayTicks = TimeSpan.FromHours(2).Add(TimeSpan.FromMinutes(45)).Ticks
         }
     ];
 }
