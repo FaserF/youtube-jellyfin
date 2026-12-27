@@ -257,7 +257,7 @@ public static class ProxySecurityHelper
             var b = ip.GetAddressBytes();
             return b[0] == 0 ||                                      // 0.0.0.0/8 (unspecified)
                    b[0] == 10 ||                                     // 10.0.0.0/8 (RFC1918)
-                   (b[0] == 100 && b[1] >= 64 && b[1] <= 127) ||     // 100.64.0.0/10 (CGNAT / Tailscale)
+                   (b[0] == 100 && b[1] >= 64 && b[1] <= 127) ||     // RFC 6598 CGNAT /10
                    b[0] == 127 ||                                    // 127.0.0.0/8 (loopback)
                    (b[0] == 169 && b[1] == 254) ||                   // 169.254.0.0/16 (link-local / metadata)
                    (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||      // 172.16.0.0/12 (RFC1918)

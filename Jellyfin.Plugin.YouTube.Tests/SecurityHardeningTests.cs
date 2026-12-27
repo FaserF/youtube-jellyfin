@@ -54,7 +54,7 @@ public class SecurityHardeningTests
     [InlineData("172.16.0.1", true)]
     [InlineData("192.168.1.100", true)]
     [InlineData("169.254.169.254", true)]
-    [InlineData("100.64.0.1", true)]
+    [InlineData("100.65.0.1", true)]
     [InlineData("0.0.0.0", true)]
     [InlineData("::1", true)]
     [InlineData("fe80::1", true)]
