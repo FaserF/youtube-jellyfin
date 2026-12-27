@@ -10,7 +10,7 @@ using MediaBrowser.Model.Providers;
 
 namespace Jellyfin.Plugin.YouTube.Providers;
 
-public static class YouTubeIdKeys
+public static partial class YouTubeIdKeys
 {
     public const string Video = "YouTubeVideo";
     public const string Channel = "YouTubeChannel";
@@ -159,6 +159,12 @@ public static class YouTubeIdKeys
             return m.Groups[1].Value;
         }
 
+        // Never apply heuristic matching or .strm scanning to federated/AnimeKai/Mediathek plugin paths
+        if (IsNonYouTubePluginPathOrUrl(path))
+        {
+            return null;
+        }
+
         // Only search the filename component for generic brackets/suffixes (never parent folder paths like [tvdb-XXXX])
         var fileName = Path.GetFileName(path);
         if (string.IsNullOrWhiteSpace(fileName))
@@ -240,15 +246,19 @@ public static class YouTubeIdKeys
 
     public static string? ExtractVideoIdFromUrlOrText(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text) || IsNonYouTubePluginPathOrUrl(text))
         {
             return null;
         }
 
-        var m = Regex.Match(text, @"(?:[?&]v=|youtu\.be\/|\/embed\/|\/stream\/|\[(?:YouTubeVideo|YouTubeAudio|YouTubeMusicVideo)-|\[)([a-zA-Z0-9_-]{11})");
-        if (m.Success && IsValidYouTubeVideoId(m.Groups[1].Value))
+        var m = VideoUrlOrTextRegex.Match(text);
+        if (m.Success)
         {
-            return m.Groups[1].Value;
+            var id = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            if (IsValidYouTubeVideoId(id))
+            {
+                return id;
+            }
         }
 
         return null;
@@ -309,6 +319,11 @@ public static class YouTubeIdKeys
 
         if (!string.IsNullOrWhiteSpace(path))
         {
+            if (IsNonYouTubePluginPathOrUrl(path))
+            {
+                return false;
+            }
+
             if (path.Contains("/data/youtube", StringComparison.OrdinalIgnoreCase) ||
                 path.Contains("/data/youtube-music", StringComparison.OrdinalIgnoreCase) ||
                 path.Contains("YouTubeVideo-", StringComparison.OrdinalIgnoreCase) ||
@@ -369,6 +384,11 @@ public static class YouTubeIdKeys
 
         if (!string.IsNullOrWhiteSpace(dto.Path))
         {
+            if (IsNonYouTubePluginPathOrUrl(dto.Path))
+            {
+                return false;
+            }
+
             if (dto.Path.Contains("/data/youtube", StringComparison.OrdinalIgnoreCase) ||
                 dto.Path.Contains("/data/youtube-music", StringComparison.OrdinalIgnoreCase) ||
                 dto.Path.Contains("YouTubeVideo-", StringComparison.OrdinalIgnoreCase) ||
