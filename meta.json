@@ -1,21 +1,21 @@
 {
   "category": "Channels",
-  "changelog": "- plugin: Declare Npgsql.dll and HtmlAgilityPack.dll in meta.json assemblies so Jellyfin PluginLoadContext loads YouTube cleanly\n- abi: Ship Npgsql runtime assembly while keeping Microsoft.Data.Sqlite host-provided\n- abi: Add PrivateAssets=all to Sqlite and Npgsql to prevent transitive PluginLoadContext conflicts\n- youtube: Deduplicate/cap trailer sync, skip virtual roots, coalesce media sources\n- pages: Centralize GitHub Pages deployment on repo-template@v7\n- template: Sync repo-template v6.2.0 and bump @faserf/* to ^6.2.0\n- renovate: Adopt shared Jellyfin 12 ABI preset (repo-template v6.1.1)\n- template: Revert direct edit to template-managed files\n- v5: Sync workflows, pages config, security links, and jellyfin-ui v5 assets",
+  "changelog": "- api: Add status, channels alias, POST subscriptions & bump Common 11.4.0\n- lock: Lock complete YouTube episode NFOs to avoid redundant metadata scraping\n- update: Bump FaserF.Jellyfin.Common to 8.4.0 and add UpdateStatus endpoint\n- playback: Prevent generic /stream/ regex from hijacking federated Emby/AnimeKai/Mediathek .strm items\n- playback: Guard against Guid.Empty user claim in YouTubePlaybackFilter\n- manifest: Remove stale Jellyfin 10.10.0.0 targetAbi entry\n- tasks: Switch YouTube sync and history defaults to quiet overnight schedule\n- tasks: Adopt FaserF.Jellyfin.Common, stop post-scan DB storm, parallelize RSS sync\n- ui: Align config UI with FaserF v12.3 collapsible groups\n- ui: Guard undefined diagnostics fields in readiness checklist badges\n- ui: Upgrade to FaserF UI v10.0.0, modularize configPage and tokenize hub\n- Apply unified README/docs standard and fix badges",
   "description": "YouTube & YouTube Music Integration for Jellyfin: Multi-User TV OAuth Login, Personal Home/Subscriptions/History/WatchLater Feeds, 4K Ad-Free Direct Streaming, SponsorBlock Auto-Skip, ReturnYouTubeDislike, Favorite-to-Like Sync, and Metadata & Artwork Providers.",
   "guid": "a9f4e2c1-8b7d-4e6a-9c5b-3d2e1f0a8b9c",
   "name": "YouTube",
   "overview": "Native YouTube & YouTube Music integration for Jellyfin with per-user YouTube OAuth, SponsorBlock, ReturnYouTubeDislike, and 4K ad-free playback.",
   "owner": "FaserF",
   "targetAbi": "12.0.0.0",
-  "timestamp": "2026-12-22T16:00:53Z",
-  "version": "1.2.5.0",
+  "timestamp": "2026-12-27T12:39:02Z",
+  "version": "1.2.6.0",
   "status": "Active",
   "autoUpdate": false,
   "imagePath": "thumb.png",
   "assemblies": [
     "FaserF.Jellyfin.Common.dll",
-    "Npgsql.dll",
     "HtmlAgilityPack.dll",
-    "Jellyfin.Plugin.YouTube.dll"
+    "Jellyfin.Plugin.YouTube.dll",
+    "Npgsql.dll"
   ]
 }
