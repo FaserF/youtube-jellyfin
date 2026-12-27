@@ -18,9 +18,12 @@
             <div class="content-primary">
                 <form id="YouTubeConfigForm">
                     <div class="verticalSection">
-                        <h2 class="sectionTitle">YouTube Quick-Setup Wizard</h2>
-                        <p class="yt-subtitle">Follow these steps to connect your YouTube account and enable ad-free streaming. Advanced options are collapsed below.</p>
+                        <h2 class="sectionTitle">YouTube Configuration</h2>
+                        <p class="yt-subtitle">Connect your YouTube account and configure library sync. Additional options are collapsed below.</p>
 
+                        <details class="fj-section-group yt-details" open>
+                            <summary>General</summary>
+                            <div class="yt-details-body">
                         <div class="yt-card">
                             <div class="yt-card-head">
                                 <strong class="yt-card-heading">Live Readiness Checklist</strong>
@@ -37,10 +40,40 @@
                             <div id="ytUserLibraryNote" class="yt-muted-note"></div>
                         </div>
 
+                        <div class="yt-card">
+                            <h3 class="yt-step-title">Library &amp; Instant Sync</h3>
+                            <div class="checkboxContainer checkboxContainer-withDescription">
+                                <label class="emby-checkbox-label">
+                                    <input id="chkEnableYouTubeLibrary" type="checkbox" is="emby-checkbox" />
+                                    <span>Enable Native YouTube Video Library &amp; Automatic .strm Sync</span>
+                                </label>
+                            </div>
+                            <div class="yt-row yt-row-end">
+                                <div class="inputContainer yt-field-wide">
+                                    <label class="inputLabel" for="txtPublicServerUrl">Public / LAN Jellyfin URL (for .strm playback)</label>
+                                    <input id="txtPublicServerUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
+                                </div>
+                                <button is="emby-button" type="button" id="btnUseCurrentOrigin" class="raised yt-btn-secondary">
+                                    <span>Use Current Browser URL</span>
+                                </button>
+                            </div>
+                            <div class="yt-row yt-row-center yt-row-actions">
+                                <button is="emby-button" type="button" id="btnSyncLibraryNow" class="raised button-submit yt-btn-primary">
+                                    <span>Sync Library Now</span>
+                                </button>
+                                <span id="ytSyncNowStatus" class="yt-sync-status" role="status" aria-live="polite"></span>
+                            </div>
+                        </div>
+                            </div>
+                        </details>
+
+                        <details class="fj-section-group yt-details">
+                            <summary>Connections</summary>
+                            <div class="yt-details-body">
                         <div class="yt-card yt-card-accent">
-                            <h3 class="yt-step-title-accent">Step 1 — Link YouTube Account (TV Device Code)</h3>
+                            <h3 class="yt-step-title-accent">Link YouTube Account (TV Device Code)</h3>
                             <p class="yt-card-desc">
-                                Create a Google Cloud OAuth 2.0 Client (type: <strong>TVs and Limited Input devices</strong>) and enter the credentials below, or leave blank if configured via environment variables.
+                                Create an OAuth 2.0 Client (type: <strong>TVs and Limited Input devices</strong>) and enter the credentials below, or leave blank if configured via environment variables.
                             </p>
                             <div class="yt-row">
                                 <div class="inputContainer yt-field-flex">
@@ -71,34 +104,11 @@
                                 <div id="linkedUsersTable" class="yt-mt-sm" aria-live="polite">Loading users...</div>
                             </div>
                         </div>
-
-                        <div class="yt-card">
-                            <h3 class="yt-step-title">Step 2 — Library &amp; Instant Sync</h3>
-                            <div class="checkboxContainer checkboxContainer-withDescription">
-                                <label class="emby-checkbox-label">
-                                    <input id="chkEnableYouTubeLibrary" type="checkbox" is="emby-checkbox" />
-                                    <span>Enable Native YouTube Video Library &amp; Automatic .strm Sync</span>
-                                </label>
                             </div>
-                            <div class="yt-row yt-row-end">
-                                <div class="inputContainer yt-field-wide">
-                                    <label class="inputLabel" for="txtPublicServerUrl">Public / LAN Jellyfin URL (for .strm playback)</label>
-                                    <input id="txtPublicServerUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
-                                </div>
-                                <button is="emby-button" type="button" id="btnUseCurrentOrigin" class="raised yt-btn-secondary">
-                                    <span>Use Current Browser URL</span>
-                                </button>
-                            </div>
-                            <div class="yt-row yt-row-center yt-row-actions">
-                                <button is="emby-button" type="button" id="btnSyncLibraryNow" class="raised button-submit yt-btn-primary">
-                                    <span>Sync Library Now</span>
-                                </button>
-                                <span id="ytSyncNowStatus" class="yt-sync-status" role="status" aria-live="polite"></span>
-                            </div>
-                        </div>
+                        </details>
                     </div>
 
-                    <details class="yt-details">
+                    <details class="fj-section-group yt-details">
                         <summary>Advanced: Playback, yt-dlp, SponsorBlock &amp; Cache</summary>
                         <div class="yt-details-body">
                             <div class="inputContainer">
@@ -133,7 +143,7 @@
                         </div>
                     </details>
 
-                    <details class="yt-details">
+                    <details class="fj-section-group yt-details">
                         <summary>Advanced: Library Sync, Limits, Language &amp; Primary User</summary>
                         <div class="yt-details-body">
                             <div class="inputContainer"><label class="inputLabel" for="txtStrmPath">YouTube .strm Library Path</label><input id="txtStrmPath" type="text" is="emby-input" /></div>
@@ -148,7 +158,7 @@
                         </div>
                     </details>
 
-                    <details class="yt-details">
+                    <details class="fj-section-group yt-details">
                         <summary>Advanced: Search Integration &amp; Channel Tabs</summary>
                         <div class="yt-details-body">
                             <div class="inputContainer">
@@ -180,7 +190,7 @@
                         </div>
                     </details>
 
-                    <details class="yt-details">
+                    <details class="fj-section-group yt-details">
                         <summary>Advanced: YouTube Music, Trailers &amp; Local Archives</summary>
                         <div class="yt-details-body">
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnableYtm" type="checkbox" is="emby-checkbox" /><span>Enable YouTube Music Integration</span></label></div>
@@ -207,7 +217,7 @@
                         </div>
                     </details>
 
-                    <details class="yt-details">
+                    <details class="fj-section-group yt-details">
                         <summary>Advanced: Public / Shared Library (Default: Off)</summary>
                         <div class="yt-details-body">
                             <div class="checkboxContainer"><label class="emby-checkbox-label"><input id="chkEnablePublicLibrary" type="checkbox" is="emby-checkbox" /><span>Enable Public / Shared YouTube Library</span></label></div>
@@ -230,9 +240,9 @@
                         </div>
                     </details>
 
-                    <div>
+                    <div class="fj-sticky-save">
                         <button is="emby-button" type="submit" class="raised button-submit block">
-                            <span>Save Settings</span>
+                            <span>Save</span>
                         </button>
                     </div>
                 </form>
