@@ -14,3 +14,6 @@ obj/
 *credentials*
 repo.tar.gz
 build.ps1
+
+# Local AI agent state
+.agents/
