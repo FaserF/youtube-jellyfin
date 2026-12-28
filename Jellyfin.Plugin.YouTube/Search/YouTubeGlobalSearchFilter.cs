@@ -22,6 +22,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Search;
 
@@ -367,7 +368,7 @@ public sealed class YouTubeGlobalSearchFilter : IAsyncActionFilter
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "YouTube virtual search failed for {Term}", rawTerm);
+            _logger.LogDebug(ex, "YouTube virtual search failed for {Term}", LogSanitizer.Sanitize(rawTerm));
             return new YouTubeSearchAllResult(new List<YouTubeVideoItem>(), new List<YouTubeChannelItem>(), new List<YouTubePlaylistItem>());
         }
     }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -212,7 +213,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Innertube fast-path failed for {VideoId}, falling back to yt-dlp", videoId);
+            _logger.LogDebug(ex, "Innertube fast-path failed for {VideoId}, falling back to yt-dlp", LogSanitizer.Sanitize(videoId));
             return null;
         }
     }

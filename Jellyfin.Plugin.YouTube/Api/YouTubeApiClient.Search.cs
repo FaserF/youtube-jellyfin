@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -71,7 +72,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "RSS feed fetch failed for channel {ChannelId}", channelId);
+            _logger.LogDebug(ex, "RSS feed fetch failed for channel {ChannelId}", LogSanitizer.Sanitize(channelId));
         }
 
         if (list.Count > 0)
@@ -127,7 +128,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "YouTube search failed for query '{Query}'", query);
+            _logger.LogDebug(ex, "YouTube search failed for query '{Query}'", LogSanitizer.Sanitize(query));
         }
 
         return list;

@@ -113,7 +113,7 @@ public partial class YouTubePluginController
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to fetch/rewrite HLS manifest for {VideoId}, falling back to direct stream", cleanId);
+                _logger.LogWarning(ex, "Failed to fetch/rewrite HLS manifest for {VideoId}, falling back to direct stream", LogSanitizer.Sanitize(cleanId));
             }
         }
 
@@ -255,7 +255,7 @@ public partial class YouTubePluginController
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error proxying audio stream for {VideoId}", cleanId);
+            _logger.LogError(ex, "Error proxying audio stream for {VideoId}", LogSanitizer.Sanitize(cleanId));
             if (!Response.HasStarted)
             {
                 Response.StatusCode = StatusCodes.Status502BadGateway;
@@ -315,7 +315,7 @@ public partial class YouTubePluginController
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Subtitle fetch failed for {VideoId} ({Lang})", cleanId, lang);
+            _logger.LogDebug(ex, "Subtitle fetch failed for {VideoId} ({Lang})", LogSanitizer.Sanitize(cleanId), LogSanitizer.Sanitize(lang));
             return Content("WEBVTT\n\n", "text/vtt; charset=utf-8");
         }
     }
@@ -353,7 +353,7 @@ public partial class YouTubePluginController
 
         if (!ProxySecurityHelper.TryValidateTargetUri(targetUrl, out _, out var validationError))
         {
-            _logger.LogWarning("Rejected proxy request for disallowed target URL {TargetUrl}: {Reason}", targetUrl, validationError);
+            _logger.LogWarning("Rejected proxy request for disallowed target URL {TargetUrl}: {Reason}", LogSanitizer.Sanitize(targetUrl), LogSanitizer.Sanitize(validationError));
             return BadRequest(new { error = validationError });
         }
 
@@ -377,7 +377,7 @@ public partial class YouTubePluginController
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to fetch/rewrite sub-playlist {TargetUrl}", targetUrl);
+                _logger.LogWarning(ex, "Failed to fetch/rewrite sub-playlist {TargetUrl}", LogSanitizer.Sanitize(targetUrl));
                 return StatusCode(StatusCodes.Status502BadGateway);
             }
         }
@@ -447,7 +447,7 @@ public partial class YouTubePluginController
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to proxy stream data from {TargetUrl}", targetUrl);
+            _logger.LogWarning(ex, "Failed to proxy stream data from {TargetUrl}", LogSanitizer.Sanitize(targetUrl));
             if (!Response.HasStarted)
             {
                 Response.StatusCode = StatusCodes.Status502BadGateway;

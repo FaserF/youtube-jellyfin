@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -271,7 +272,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Failed to fetch comments for {VideoId}", videoId);
+            _logger.LogDebug(ex, "Failed to fetch comments for {VideoId}", LogSanitizer.Sanitize(videoId));
         }
 
         return list;

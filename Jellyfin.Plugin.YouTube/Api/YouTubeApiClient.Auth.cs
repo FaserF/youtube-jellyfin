@@ -6,6 +6,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -145,7 +146,7 @@ public partial class YouTubeApiClient
             using var resp = await SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                _logger.LogWarning("YouTube OAuth token refresh failed with HTTP {Status} for user {User}; backing off for 10m", resp.StatusCode, usernameOrId);
+                _logger.LogWarning("YouTube OAuth token refresh failed with HTTP {Status} for user {User}; backing off for 10m", resp.StatusCode, LogSanitizer.Sanitize(usernameOrId));
                 account.AccessToken = string.Empty;
                 account.TokenExpiresAtUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600;
                 if (config.IsPrimaryUser(usernameOrId))
@@ -186,7 +187,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Error refreshing YouTube OAuth token for {User}; backing off for 15m", usernameOrId);
+            _logger.LogDebug(ex, "Error refreshing YouTube OAuth token for {User}; backing off for 15m", LogSanitizer.Sanitize(usernameOrId));
             account.AccessToken = string.Empty;
             account.TokenExpiresAtUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 900;
         }

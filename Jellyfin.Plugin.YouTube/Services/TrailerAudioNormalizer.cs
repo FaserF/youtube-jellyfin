@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Services;
 
@@ -128,7 +129,7 @@ public static class TrailerAudioNormalizer
                 sanitizedErr = sanitizedErr[..300] + "...";
             }
 
-            logger.LogWarning("Trailer loudnorm ffmpeg failed for {VideoId} (exit={Code}): {Err}", videoId, lastExit, sanitizedErr);
+            logger.LogWarning("Trailer loudnorm ffmpeg failed for {VideoId} (exit={Code}): {Err}", LogSanitizer.Sanitize(videoId), lastExit, LogSanitizer.Sanitize(sanitizedErr));
             return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -137,7 +138,7 @@ public static class TrailerAudioNormalizer
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Trailer normalization error for {VideoId}", videoId);
+            logger.LogWarning(ex, "Trailer normalization error for {VideoId}", LogSanitizer.Sanitize(videoId));
             return null;
         }
         finally

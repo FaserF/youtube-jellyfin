@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -99,7 +100,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Error fetching Innertube browseId {BrowseId} for {User}", browseId, usernameOrId);
+            _logger.LogDebug(ex, "Error fetching Innertube browseId {BrowseId} for {User}", LogSanitizer.Sanitize(browseId), LogSanitizer.Sanitize(usernameOrId));
         }
 
         if (results.Count == 0 && string.Equals(browseId, "VLWL", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(token))
@@ -259,7 +260,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Innertube subscriptions fetch failed for {User}", usernameOrId);
+            _logger.LogDebug(ex, "Innertube subscriptions fetch failed for {User}", LogSanitizer.Sanitize(usernameOrId));
         }
 
         // 2. Fallback to Google Data API v3 with nextPageToken pagination if Innertube returned nothing
@@ -332,7 +333,7 @@ public partial class YouTubeApiClient
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Error fetching subscribed channels from API v3 for {User}", usernameOrId);
+                _logger.LogWarning(ex, "Error fetching subscribed channels from API v3 for {User}", LogSanitizer.Sanitize(usernameOrId));
             }
         }
 

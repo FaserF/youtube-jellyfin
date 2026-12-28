@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -186,7 +187,7 @@ public partial class YouTubeApiClient
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Data API playlistItems failed for {PlaylistId}, falling back to Innertube", playlistId);
+                _logger.LogDebug(ex, "Data API playlistItems failed for {PlaylistId}, falling back to Innertube", LogSanitizer.Sanitize(playlistId));
             }
         }
 
@@ -279,7 +280,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "yt-dlp flat-playlist failed for {PlaylistId}", playlistId);
+            _logger.LogDebug(ex, "yt-dlp flat-playlist failed for {PlaylistId}", LogSanitizer.Sanitize(playlistId));
         }
 
         return list;

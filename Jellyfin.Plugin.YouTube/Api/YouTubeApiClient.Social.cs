@@ -4,6 +4,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -48,7 +49,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "SponsorBlock lookup failed for {VideoId}", videoId);
+            _logger.LogDebug(ex, "SponsorBlock lookup failed for {VideoId}", LogSanitizer.Sanitize(videoId));
         }
 
         var empty = new List<SponsorBlockSegmentDto>();
@@ -94,7 +95,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "ReturnYouTubeDislike lookup failed for {VideoId}", videoId);
+            _logger.LogDebug(ex, "ReturnYouTubeDislike lookup failed for {VideoId}", LogSanitizer.Sanitize(videoId));
         }
 
         return null;
@@ -122,7 +123,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to rate video {VideoId} ({Rating}) for {User}", videoId, rating, usernameOrId);
+            _logger.LogWarning(ex, "Failed to rate video {VideoId} ({Rating}) for {User}", LogSanitizer.Sanitize(videoId), LogSanitizer.Sanitize(rating), LogSanitizer.Sanitize(usernameOrId));
             return false;
         }
     }
@@ -163,7 +164,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to subscribe to channel {ChannelId} for {User}", channelId, usernameOrId);
+            _logger.LogWarning(ex, "Failed to subscribe to channel {ChannelId} for {User}", LogSanitizer.Sanitize(channelId), LogSanitizer.Sanitize(usernameOrId));
             return false;
         }
     }

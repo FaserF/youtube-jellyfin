@@ -6,6 +6,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -235,7 +236,7 @@ public partial class YouTubeApiClient : IDisposable
             return;
         }
 
-        _logger.LogWarning("YouTube Data API v3 {Context} failed with HTTP {StatusCode} for {User}: {Error}", context, (int)statusCode, usernameOrId, errBody);
+        _logger.LogWarning("YouTube Data API v3 {Context} failed with HTTP {StatusCode} for {User}: {Error}", LogSanitizer.Sanitize(context), (int)statusCode, LogSanitizer.Sanitize(usernameOrId), LogSanitizer.Sanitize(errBody));
     }
 
     public async Task<YouTubeDeviceCodeResponse?> RequestDeviceCodeAsync(CancellationToken cancellationToken = default)

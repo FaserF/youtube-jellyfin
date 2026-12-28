@@ -6,6 +6,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -71,7 +72,7 @@ public partial class YouTubeApiClient
             var stdout = await RunYtDlpJsonAsync(ytDlpBin, videoId, config, useProxy: true).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(stdout) && !string.IsNullOrWhiteSpace(config.ProxyUrl))
             {
-                _logger.LogInformation("Retrying yt-dlp without proxy for {VideoId}", videoId);
+                _logger.LogInformation("Retrying yt-dlp without proxy for {VideoId}", LogSanitizer.Sanitize(videoId));
                 stdout = await RunYtDlpJsonAsync(ytDlpBin, videoId, config, useProxy: false).ConfigureAwait(false);
             }
 
@@ -334,7 +335,7 @@ public partial class YouTubeApiClient
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogDebug(ex, "Background SponsorBlock/RYD metadata update notice for {VideoId}", videoId);
+                        _logger.LogDebug(ex, "Background SponsorBlock/RYD metadata update notice for {VideoId}", LogSanitizer.Sanitize(videoId));
                     }
                 });
 
@@ -343,7 +344,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "yt-dlp stream resolution failed for {VideoId}", videoId);
+            _logger.LogWarning(ex, "yt-dlp stream resolution failed for {VideoId}", LogSanitizer.Sanitize(videoId));
         }
 
         return null;

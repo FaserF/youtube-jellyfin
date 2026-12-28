@@ -3,6 +3,7 @@ using System.Text.Json;
 using Jellyfin.Plugin.YouTube.Configuration;
 using Jellyfin.Plugin.YouTube.Models;
 using Microsoft.Extensions.Logging;
+using Jellyfin.Plugin.YouTube.Helpers;
 
 namespace Jellyfin.Plugin.YouTube.Api;
 
@@ -62,7 +63,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "YouTube SearchAllAsync failed for {Query}", query);
+            _logger.LogDebug(ex, "YouTube SearchAllAsync failed for {Query}", LogSanitizer.Sanitize(query));
         }
 
         return new YouTubeSearchAllResult(videos, channels, playlists);
@@ -126,7 +127,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Innertube /next related lookup failed for {VideoId}", videoId);
+            _logger.LogDebug(ex, "Innertube /next related lookup failed for {VideoId}", LogSanitizer.Sanitize(videoId));
         }
 
         return list;
@@ -163,7 +164,7 @@ public partial class YouTubeApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Handle resolution failed for {Handle}", handleOrUrl);
+            _logger.LogDebug(ex, "Handle resolution failed for {Handle}", LogSanitizer.Sanitize(handleOrUrl));
         }
 
         return null;
