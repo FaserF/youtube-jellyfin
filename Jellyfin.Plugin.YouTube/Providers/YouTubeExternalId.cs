@@ -165,6 +165,12 @@ public static partial class YouTubeIdKeys
             return null;
         }
 
+        // 1b. Inspect .strm target URL BEFORE heuristic filename matching so non-YouTube .strm files are never hijacked.
+        if (TryExtractStrmUrlVideoId(path, out var strmVideoId))
+        {
+            return strmVideoId;
+        }
+
         // Only search the filename component for generic brackets/suffixes (never parent folder paths like [tvdb-XXXX])
         var fileName = Path.GetFileName(path);
         if (string.IsNullOrWhiteSpace(fileName))
@@ -172,16 +178,16 @@ public static partial class YouTubeIdKeys
             return null;
         }
 
-        // 2. Standard yt-dlp brackets: [dQw4w9WgXcQ] in filename
+        // 2. Standard yt-dlp brackets: [dQw4w9WgXcQ] in filename (skip media release/codec tags like [WEBDL-1080p])
         var mBracket = StandardBracketVideoIdRegex.Match(fileName);
-        if (mBracket.Success && IsValidYouTubeVideoId(mBracket.Groups[1].Value))
+        if (mBracket.Success && IsValidYouTubeVideoId(mBracket.Groups[1].Value) && !IsNonYouTubeBracketTag(mBracket.Groups[1].Value))
         {
             return mBracket.Groups[1].Value;
         }
 
         // 2b. Standard parentheses: (dQw4w9WgXcQ) in filename
         var mParen = StandardParenVideoIdRegex.Match(fileName);
-        if (mParen.Success && IsValidYouTubeVideoId(mParen.Groups[1].Value))
+        if (mParen.Success && IsValidYouTubeVideoId(mParen.Groups[1].Value) && !IsNonYouTubeBracketTag(mParen.Groups[1].Value))
         {
             return mParen.Groups[1].Value;
         }
@@ -205,29 +211,8 @@ public static partial class YouTubeIdKeys
             // Ignore transient file read errors
         }
 
-        // 4. Support companion .trailer.strm or generic .strm files with embedded YouTube URLs
-        if (path.EndsWith(".strm", StringComparison.OrdinalIgnoreCase) && File.Exists(path))
-        {
-            try
-            {
-                var firstLine = File.ReadLines(path).FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(firstLine))
-                {
-                    var fromUrl = ExtractVideoIdFromUrlOrText(firstLine);
-                    if (IsValidYouTubeVideoId(fromUrl))
-                    {
-                        return fromUrl;
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore transient file read errors
-            }
-        }
-
-        // 5. Standard yt-dlp suffix: video-dQw4w9WgXcQ.mp4 or video_dQw4w9WgXcQ.mkv
-        // Never apply heuristic suffix matching to .strm files (step 4 already inspects .strm URLs).
+        // 4. Standard yt-dlp suffix: video-dQw4w9WgXcQ.mp4 or video_dQw4w9WgXcQ.mkv
+        // Never apply heuristic suffix matching to .strm files (step 1b already inspects .strm URLs).
         if (!path.EndsWith(".strm", StringComparison.OrdinalIgnoreCase))
         {
             var baseName = Path.GetFileNameWithoutExtension(fileName);
@@ -254,8 +239,9 @@ public static partial class YouTubeIdKeys
         var m = VideoUrlOrTextRegex.Match(text);
         if (m.Success)
         {
+            var isBareBracket = !m.Groups[1].Success;
             var id = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-            if (IsValidYouTubeVideoId(id))
+            if (IsValidYouTubeVideoId(id) && (!isBareBracket || !IsNonYouTubeBracketTag(id)))
             {
                 return id;
             }

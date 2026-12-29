@@ -51,5 +51,33 @@ public class YouTubeIdKeysGuardTests
         const string mediathekStrm = "/data/mediathek/series/Show/Season 01/S01E01.strm";
         YouTubeIdKeys.ExtractVideoIdFromPath(mediathekStrm).Should().BeNull();
         YouTubeIdKeys.IsYouTubeItem(null, mediathekStrm).Should().BeFalse();
+
+        const string directStreamStrm = "/data/streams/dexter/movies/Movie/Movie.strm";
+        YouTubeIdKeys.ExtractVideoIdFromPath(directStreamStrm).Should().BeNull();
+        YouTubeIdKeys.IsYouTubeItem(null, directStreamStrm).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ExtractVideoId_ShouldRejectMediaReleaseTagsInNonYouTubeStrmFiles()
+    {
+        YouTubeIdKeys.ExtractVideoIdFromUrlOrText("Show - S01E05 [WEBDL-1080p][bit]-Level.strm").Should().BeNull();
+        YouTubeIdKeys.ExtractVideoIdFromUrlOrText("Show - S01E05 [WEB-DL-720p].mkv").Should().BeNull();
+        YouTubeIdKeys.ExtractVideoIdFromUrlOrText("Show - S01E05 [x265-1080p].mkv").Should().BeNull();
+        YouTubeIdKeys.ExtractVideoIdFromUrlOrText("https://stream.example.com/StreamHub/DirectStream/anime?aniListId=123&ep=1").Should().BeNull();
+
+        var tempStrm = Path.Combine(Path.GetTempPath(), "Failure Frame - S01E05 - 005 [WEBDL-1080p][bit]-Level.strm");
+        try
+        {
+            File.WriteAllText(tempStrm, "https://stream.example.com/AnimeKai/Stream/consumet/hianime/8182.mkv");
+            YouTubeIdKeys.ExtractVideoIdFromPath(tempStrm).Should().BeNull();
+            YouTubeIdKeys.IsYouTubeItem(null, tempStrm).Should().BeFalse();
+        }
+        finally
+        {
+            if (File.Exists(tempStrm))
+            {
+                File.Delete(tempStrm);
+            }
+        }
     }
 }

@@ -77,9 +77,18 @@ public class YouTubeMediaSourceProvider : IMediaSourceProvider, IHasOrder
             }
         }
 
-        if (string.IsNullOrWhiteSpace(videoId))
+        if (string.IsNullOrWhiteSpace(videoId) || YouTubeIdKeys.IsNonYouTubeBracketTag(videoId))
         {
             return Enumerable.Empty<MediaSourceInfo>();
+        }
+
+        if (item.Path != null && item.Path.EndsWith(".strm", StringComparison.OrdinalIgnoreCase) && !isTrailer)
+        {
+            if (YouTubeIdKeys.IsNonYouTubePluginPathOrUrl(item.Path) ||
+                (YouTubeIdKeys.TryExtractStrmUrlVideoId(item.Path, out var verifiedStrmId) && verifiedStrmId == null))
+            {
+                return Enumerable.Empty<MediaSourceInfo>();
+            }
         }
 
         var isAudioItem = item is Audio || (item.Path != null && item.Path.Contains("/audio.m4a", StringComparison.OrdinalIgnoreCase));
